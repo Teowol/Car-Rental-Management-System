@@ -6,6 +6,7 @@ import { accountRouter } from './routes/auth.js';
 import { reservationsRouter } from './routes/reservations.js';
 import { paymentsRouter } from './routes/payments.js';
 import { adminRouter } from './routes/admin.js';
+import { savedCarsRouter } from './routes/savedCars.js';
 
 export function createApp(database) {
   const app = express();
@@ -23,6 +24,7 @@ export function createApp(database) {
   });
 
   app.use('/api/cars', carsRouter(database));
+  app.use('/api/saved-cars', savedCarsRouter(database));
   app.use('/api/reservations', reservationsRouter(database));
   app.use('/api/admin', adminRouter(database));
   app.use('/api', paymentsRouter(database));

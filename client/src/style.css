@@ -126,6 +126,7 @@ footer p, footer>span { font-size: 11px; color: #788272; }
 .account-form [role="status"] { color: #284835; }
 button:disabled { opacity: .6; cursor: wait; }
 .skip-link { position: fixed; top: -100px; left: 20px; background: #fff; padding: 12px; z-index: 5; }
+.skip-link:not(:focus) { clip-path: inset(50%); }
 .skip-link:focus { top: 10px; }
 .payment-actions { margin: 18px 0; border-top: 1px solid #dce2d8; padding-top: 8px; }
 .simulation-note { color: #596c5d; }
@@ -181,3 +182,33 @@ button:disabled { opacity: .6; cursor: wait; }
 @media (max-width:1150px) { .car-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .catalog-layout { gap: 24px; grid-template-columns: 220px minmax(0,1fr); } .filters { padding: 17px; } .hero-mark { width: 230px; } }
 @media (max-width:700px) { .topbar { height: 76px; } .catalog-hero { padding: 40px 0; } .hero-mark { display: none; } .catalog-layout { grid-template-columns: 1fr; gap: 28px; } .filters { grid-template-columns: 1fr 1fr; gap: 16px; } .filter-heading, .primary-button { grid-column: 1/-1; } .results-heading h2 { font-size: 21px; } .car-grid { gap: 12px; } .car-body { padding: 15px 12px; } .car-visual { height: 145px; padding-left: 8px; padding-right: 8px; } .card-bottom { align-items: flex-start; flex-direction: column; gap: 13px; } .detail-layout { grid-template-columns: 1fr; gap: 30px; } .detail-visual { aspect-ratio: 1.6; } .detail-page h1 { font-size: 44px; } footer { flex-wrap: wrap; } footer>span { display: none; } }
 @media (max-width:370px) { .car-grid { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr; } .catalog-hero h1 { font-size: 36px; } }
+
+/* Saved cars */
+.save-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.save-control.compact { position: absolute; top: 7px; right: 8px; justify-content: flex-end; max-width: calc(100% - 16px); }
+.save-control button, .save-control a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid #ccd7c7; border-radius: 8px; min-height: 44px;
+  padding: 0 14px; color: #284835; background: #fff; font-size: 14px;
+}
+.save-control.compact :is(button, a) { padding: 0; width: 40px; min-height: 40px; border-radius: 50%; }
+.save-control a, .save-control button:hover { background: #284835; color: white; border-color: #284835; }
+.save-control [role="alert"], .saved-note [role="alert"] { font-size: 13px; color: #992a26; background: white; padding: 6px; }
+.save-login { font-size: 14px; text-decoration: underline; }
+.saved-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 30px 0; max-width: 640px; }
+.saved-search label { flex: 1 1 240px; }
+.saved-page button, .saved-search input { min-height: 44px; font-size: 14px; }
+.saved-note { margin-top: 18px; border-top: 1px solid #dde2d8; padding-top: 16px; font-size: 14px; }
+.saved-note p { margin: 0 0 14px; line-height: 1.5; }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.saved-note textarea { resize: vertical; font: inherit; font-size: 16px; width: 100%; border: 1px solid #acbda5; border-radius: 5px; padding: 10px; color: inherit; }
+.saved-note label span { text-align: right; margin-bottom: 10px; font-weight: 400; }
+.saved-note .text-button { margin-left: auto; color: #5a695e; }
+@media (max-width:700px) {
+  .topbar { flex-wrap: wrap; }
+  .topbar nav { max-width: 100%; justify-content: flex-start; }
+  .topbar nav span { margin-left: 2px; }
+  .saved-page .car-grid { grid-template-columns: 1fr; }
+  .saved-page .card-bottom { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .saved-search input { font-size: 16px; }
+}

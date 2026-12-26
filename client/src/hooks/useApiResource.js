@@ -10,6 +10,10 @@ export default function useApiResource(path, params = {}, fallback = 'Unable to 
   const refetch = useCallback(() => setRevision(value => value + 1), []);
   const setData = useCallback(update => setState(current => ({ ...current, data: typeof update === 'function' ? update(current.data) : update })), []);
   useEffect(() => {
+    if (!path) {
+      setState({ key, data: null, loading: false, error: '' });
+      return;
+    }
     const controller = new AbortController();
     setState({ key, data: null, loading: true, error: '' });
     api.get(path, { params: JSON.parse(query), signal: controller.signal }).then(({ data }) => {

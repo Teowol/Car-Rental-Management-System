@@ -1,4 +1,6 @@
-# SmartRent — Phase 8 delivery
+# SmartRent — Car rental and saved cars
+
+Sign in and use the bookmark on a catalog card or **Save car** on the details page. Open **Saved cars** to add, edit or clear a private note, search your list and remove a vehicle. Saving a car leaves its availability and price unchanged. See the [week-by-week implementation](#course-concept-audit).
 
 Catalog, accounts, date-based availability, reservations, simulated payments and loyalty activity use MySQL. Customers can register, sign in/out, edit their profile, create/cancel bookings, simulate payment, complete eligible rentals and view their own payment/points history. Guests can check rental dates and see available alternatives before signing in. Administrators manage vehicles, reservation statuses, customer contact details and simulated refunds through a protected dashboard. All payments are simulated, with no card collection or real charges. Car images are local, illustrative SVG drawings. Project notes are maintained in this README; docs/ is not used.
 
@@ -69,6 +71,7 @@ The seed prints vehicle IDs and actual rental dates. Dates are calculated on the
 5. Sign in as the demo administrator. Search the visitor in Reservations, show the saved amount, and change the Daytrip car's price. Its existing reservation amount remains unchanged.
 6. Cancel the visitor's reservation in admin and show the simulated refund in Payments. Edit the visitor's phone in Customers. Demonstrate that a car with an unresolved upcoming booking cannot be deactivated.
 7. Show that customer accounts cannot open admin pages/API resources.
+8. Save two cars. Add “airport pickup” to one, reload and search for “airport”. Edit the note while the filter is active. Submit an empty search to see the full list again. Remove one entry, then check the other account to demonstrate that saved cars are private.
 
 ### Architecture
 
@@ -87,6 +90,20 @@ The client never connects directly to MySQL. Routes validate input and sessions;
 
 ### Course concept audit
 
+| Weeks | Example to demonstrate | Source |
+|---|---|---|
+| 1–4 | npm scripts, JSX, ES modules, destructuring, spread and array methods | `client/package.json`, `client/src/pages/SavedCars.jsx` |
+| 5–7 | Component composition, props, children, conditional rendering and keyed lists | `client/src/components/cars/CarCard.jsx` and `SaveCar.jsx` |
+| 7–9 | Controlled inputs, onChange, onSubmit, preventDefault and child-to-parent callbacks | `SavedNote` reports a successful edit or removal to `SavedCars` |
+| 9–10 | Axios instance, GET with effect cleanup, POST, PATCH, DELETE, promise errors and async/await | `client/src/services/api.js`, `client/src/hooks/useApiResource.js`, `SavedCars.jsx` |
+| 11–14 | Express router, session middleware, JSON, MySQL CRUD and search | `server/src/routes/savedCars.js`, `server/src/services/savedCars.js`, `database/migrations/010-saved-cars.sql` |
+
+**Trace an edit.** The form sends `{ "note": "airport pickup" }` to `PATCH /api/saved-cars/:carId`. The router obtains the owner from the session. The SQL service binds the note, owner and car ID to placeholders. React uses the returned note to update the list. Filtered results are fetched again because a revised note may no longer match.
+
+The migration runs at server startup. The primary key pairs each account with each car once. The list uses current prices and hides inactive vehicle details while retaining private notes. Removing an entry deletes its note and leaves reservations intact. Search accepts up to 100 characters, treats % and _ literally and returns all saved entries when empty. Notes allow up to 300 characters.
+
+Run the validation tests with `docker compose exec -T server node --test test/savedCars.test.js`. On an isolated, migrated test database, run `docker compose exec -T -e NODE_ENV=test server node --test integration/savedCars.test.js`. The HTTP test uses two sessions and rolls back its fixture rows. Add `-p <project-name>` after `compose` for a named environment.
+
 | Concept | Concrete implementation |
 |---|---|
 | ES modules, destructuring, spread, async/await | Route/service modules, controlled form updates, async Axios/SQL operations. |
@@ -100,7 +117,7 @@ The client never connects directly to MySQL. Routes validate input and sessions;
 | Error boundary | ErrorBoundary catches render failures while explicit try/catch handles network and write failures. |
 | Axios / Express / MySQL CRUD | Typed-by-validation JSON contracts, route middleware, parameterized queries, transactions and soft-deactivation. |
 
-Course slides were not supplied, so exact slide alignment remains unverified. useMemo/useCallback were not added merely to demonstrate APIs; the existing component/service structure was retained and only repeated GET logic was consolidated. Error-boundary behavior follows [React's component reference](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary). Keyboard focus work follows the [W3C focus-order guidance](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html).
+SaveControls memoizes a set of saved IDs shared by the cards on each page. Error-boundary behavior follows [React's component reference](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary). Keyboard focus work follows the [W3C focus-order guidance](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html).
 
 ### Delivery limitations
 
@@ -301,7 +318,7 @@ Hash navigation updates document titles and moves keyboard focus to main after n
 
 Build **Car Rental Management System** using React, Node.js + Express, MySQL, Axios, and Docker Compose. The application must support: car catalog with prices and availability, date-based bookings, alternative cars when unavailable, customer accounts and profiles, rental history, payment tracking, loyalty points, and an admin panel for cars, bookings, pricing and customer profiles.
 
-**Source alignment:** Course slides are unavailable; exact slide alignment is unverified. The roadmap targets JS/ES6, React JSX/components/props/state/events/hooks, Axios, Node.js, Express, MySQL and CRUD. Authentication, payment tracking, booking conflict prevention, robust authorization, Docker and loyalty points are product requirements/engineering extensions, *not direct prescriptions from course slides*.
+The [course concept audit](#course-concept-audit) maps the supplied slides to the implementation. Authentication, payment tracking, booking conflict prevention, authorization, Docker and loyalty points are SmartRent extensions.
 
 ### Non-negotiable engineering rules
 1. Work in small, reviewable phases. Never implement future phases before acceptance checks for current phase pass.
@@ -446,6 +463,11 @@ Use consistent **start inclusive, end exclusive** date ranges and document timez
 |---|---|---|---|
 | GET | `/api/health` | public | service health |
 | GET | `/api/cars` | public | catalog/filters |
+| GET | `/api/saved-cars` | signed-in owner | list with search, page and pageSize |
+| GET | `/api/saved-cars/ids` | signed-in owner | bookmark state for catalog and details |
+| POST | `/api/saved-cars` | signed-in owner | save a numeric carId once |
+| PATCH | `/api/saved-cars/:carId` | signed-in owner | edit or clear note |
+| DELETE | `/api/saved-cars/:carId` | signed-in owner | remove car and note with an empty JSON object |
 | GET | `/api/cars/:id` | public | details |
 | GET | `/api/cars/:id/availability` | public | date-specific availability |
 | GET | `/api/cars/alternatives` | public | date-specific alternatives |

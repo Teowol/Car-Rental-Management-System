@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS saved_cars (
+  user_id INT UNSIGNED NOT NULL,
+  car_id INT UNSIGNED NOT NULL,
+  note VARCHAR(300) NOT NULL DEFAULT '',
+  saved_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (user_id, car_id),
+  INDEX saved_recent (user_id, saved_at, car_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (car_id) REFERENCES cars(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

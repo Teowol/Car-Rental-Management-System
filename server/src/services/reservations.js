@@ -82,10 +82,10 @@ export function parseReservationId(value) {
 }
 export function parsePages(query) {
   for (const [key, value] of Object.entries(query)) {
-    if (!['page', 'pageSize'].includes(key) || typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) throw invalid('Invalid reservation pagination.');
+    if (!['page', 'pageSize'].includes(key) || typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) throw invalid('Invalid pagination.');
   }
   const page = Number(query.page ?? 1), pageSize = Number(query.pageSize ?? 10);
-  if (page > 1000000 || pageSize > 50) throw invalid('Invalid reservation pagination.');
+  if (page > 1000000 || pageSize > 50) throw invalid('Invalid pagination.');
   return { page, pageSize };
 }
 export async function listReservations(database, userId, { page, pageSize }) {
