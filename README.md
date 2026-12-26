@@ -4,9 +4,7 @@ Catalog, accounts, date-based availability, reservations, simulated payments and
 
 The interface, accessibility labels, API messages and documentation are in English. Prices use English number formatting; the currency remains TRY.
 
-Delivery verification on 2026-11-05: 11 server tests, 71 real-MySQL integration tests, 21 Edge browser scenarios and the client build passed. A separate fresh Docker installation also passed the full real demo and restart-persistence checks. Earlier phase acceptance records below are historical.
-
-Quick links: [Setup](#setup-and-startup), [demo preparation](#prepare-the-demo), [presentation walkthrough](#presentation-walkthrough), [architecture](#architecture), [API reference](#4-implemented-api-contract), [course concept audit](#course-concept-audit), [verification](#phase-8--quality-demo-and-delivery), [limitations](#delivery-limitations).
+Quick links: [Setup](#setup-and-startup), [demo preparation](#prepare-the-demo), [presentation walkthrough](#presentation-walkthrough), [architecture](#architecture), [API reference](#4-implemented-api-contract), [course concept audit](#course-concept-audit), [limitations](#delivery-limitations).
 
 ## Setup and startup
 
@@ -22,6 +20,19 @@ docker compose exec -T server npm run db:seed
 Do not overwrite an existing local .env file. Application: http://localhost:5173; API: http://localhost:3000/api/health; MySQL: 127.0.0.1:3307. Ports are configurable through .env. Check status with `docker compose ps`, view logs with `docker compose logs --tail 50`, and stop services with `docker compose stop`. Apply code changes to containers with `docker compose up --build -d --wait`.
 
 Data is stored in the mysql_data volume. `down -v` deletes data and must not be used for updates. Migrations run automatically when the server starts; seeding requires an explicit command. Dependency versions are pinned in package.json and lockfiles.
+
+### Isolated local demo
+
+To restart the seeded demo on http://localhost:5183 without changing the main database, run the following from the project root in a separate PowerShell window.
+
+~~~powershell
+$env:CLIENT_PORT = '5183'
+$env:SERVER_PORT = '3013'
+$env:DB_PORT = '3317'
+docker compose -p smartrent-demo up -d --build --wait
+~~~
+
+For a new isolated database, use the same window and include `-p smartrent-demo` after `docker compose` in both seed commands.
 
 ### Prepare the demo
 
@@ -47,7 +58,7 @@ Sign in using `demo.customer@example.test` or `demo.admin@example.test` with the
 | P8-DEMO-MAINT / SmartRent Demo Workshop | Maintenance car; unavailable regardless of selected dates. |
 | Demo customer | Four bookings, paid/refunded/pending payments and a 20-point starting balance including a reversal. Completing the eligible returned rental adds 20 points once, producing 40. |
 
-The seed prints vehicle IDs and actual rental dates. Dates are calculated on the first seed run and remain unchanged on later runs. Historical dates are inserted only by this guarded development command; normal booking/completion APIs keep all date/payment checks. The base seed alone adds no reservations; the optional demo seed adds two active cars, so browser tests use the live first-page count rather than assuming exactly ten vehicles.
+The seed prints vehicle IDs and actual rental dates. Dates are calculated on the first seed run and remain unchanged on later runs. Historical dates are inserted only by this guarded development command; normal booking/completion APIs keep all date/payment checks. The base seed alone adds no reservations; the optional demo seed adds two active cars.
 
 ### Presentation walkthrough
 
@@ -57,7 +68,7 @@ The seed prints vehicle IDs and actual rental dates. Dates are calculated on the
 4. Sign out and sign in as the seeded demo customer. Open My bookings and complete the returned paid rental. Show Loyalty: the balance rises from 20 to 40 and the earlier refund reversal remains visible. Do not claim that a future booking can complete early.
 5. Sign in as the demo administrator. Search the visitor in Reservations, show the saved amount, and change the Daytrip car's price. Its existing reservation amount remains unchanged.
 6. Cancel the visitor's reservation in admin and show the simulated refund in Payments. Edit the visitor's phone in Customers. Demonstrate that a car with an unresolved upcoming booking cannot be deactivated.
-7. Show that customer accounts cannot open admin pages/API resources. Finish with the test commands and the remaining deployment limitations below.
+7. Show that customer accounts cannot open admin pages/API resources.
 
 ### Architecture
 
@@ -72,7 +83,7 @@ flowchart LR
   Browser --> Recovery[Page error boundary + request retry states]
 ```
 
-The client never connects directly to MySQL. Routes validate input and sessions; services enforce owner/admin scope, prices, end-exclusive availability and payment/loyalty transitions. Car-row locks serialize booking, cancellation, admin status and payment operations. Price snapshots preserve historical amounts; points are an append-only credit/reversal ledger. Separate test-db tmpfs storage protects development data. The optional fresh-install checker uses a generated Compose project with its own ports, credentials and volume.
+The client never connects directly to MySQL. Routes validate input and sessions; services enforce owner/admin scope, prices, end-exclusive availability and payment/loyalty transitions. Car-row locks serialize booking, cancellation, admin status and payment operations. Price snapshots preserve historical amounts; points are an append-only credit/reversal ledger.
 
 ### Course concept audit
 
@@ -88,7 +99,6 @@ The client never connects directly to MySQL. Routes validate input and sessions;
 | useRef | In-flight submission guards, request UUIDs, route focus and DOM error-panel focus. |
 | Error boundary | ErrorBoundary catches render failures while explicit try/catch handles network and write failures. |
 | Axios / Express / MySQL CRUD | Typed-by-validation JSON contracts, route middleware, parameterized queries, transactions and soft-deactivation. |
-| Testing | node:test with real isolated MySQL, Playwright browser flows and fresh Docker/persistence acceptance. |
 
 Course slides were not supplied, so exact slide alignment remains unverified. useMemo/useCallback were not added merely to demonstrate APIs; the existing component/service structure was retained and only repeated GET logic was consolidated. Error-boundary behavior follows [React's component reference](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary). Keyboard focus work follows the [W3C focus-order guidance](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html).
 
@@ -136,33 +146,6 @@ The server reads the root .env file. Local Vite forwards /api requests to localh
 
 Example: `/api/cars?category=suv&transmission=automatic&minSeats=7&sort=priceAsc`. The interface uses `#/` and `#/cars/:id`. Detail pages support reloads. Filter forms, loading/error/empty states and retry controls are provided. A list price is not a booking quote or availability guarantee.
 
-### Tests and acceptance record
-
-```powershell
-npm test --prefix server
-npm run build --prefix client
-docker compose --profile test run --build --rm test
-npm run test:e2e --prefix client
-docker compose --profile test stop test-db
-```
-
-Integration tests run against a separate smartrent_test database on temporary tmpfs storage, without exposing a port. Development data is not deleted. Cleanup is allowed only with this database name and NODE_ENV=test. Tests cover repeated migrations/seeding, database price changes, combined filters, sorting/pagination, SQL-like input, ID/input validation, maintenance/inactive behavior, database constraints, checksums and the production seeding guard.
-
-Browser tests use installed Microsoft Edge and a running Compose application with demo data. Set E2E_BASE_URL to use a different URL. They cover filters/details/reloads, mobile overflow, empty results, delayed loading, simulated API failure and retry. Tests do not modify car records; they expect 10 active demo cars. Test output is excluded from Git.
-
-Phase 2 acceptance results on 2026-11-03:
-
-- `npm test --prefix server`: 3/3 passed.
-- `npm run build --prefix client`: passed.
-- `docker compose config --quiet` and `docker compose up --build -d --wait`: passed; application services healthy.
-- `docker compose exec -T server npm run db:seed`: passed; existing volume preserved and 12 vehicles added.
-- `docker compose --profile test run --build --rm test`: 10/10 passed against real MySQL; repeated migrations/seeding and live database prices verified.
-- `npm run test:e2e --prefix client`: 2/2 passed in Edge. An initial filter-label matching failure was resolved with explicit label/id associations.
-- Desktop screenshot reviewed; browser tests confirmed no horizontal overflow at a 390 px mobile viewport.
-- `git diff --check`: passed. .env and test output remain excluded from Git; docs/ was not recreated.
-
-At the start of Phase 2, all three Phase 1 services were healthy and the real database health check returned 200. The Phase 2 results above are historical; later acceptance results are recorded below. Known limitations: illustrative images, the Vite development server, simulated payments and the final Phase 8 quality/demo audit still pending.
-
 ### Phase 3 — Accounts and role security
 
 Account pages: `#/register`, `#/login`, `#/account` and `#/admin`. The React auth context restores the session after reload, handles session-check errors with retry, and clears expired authentication. The navbar offers sign in/out and account links; the admin link appears only for administrators. Page guards provide helpful sign-in/access-denied states; the API independently enforces authorization.
@@ -203,25 +186,13 @@ The command requires NODE_ENV=development or test, hashes the supplied password 
 
 Security references: [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
 
-Phase 3 acceptance on 2026-11-04:
-
-- `npm test --prefix server`: 3/3 passed.
-- `npm run build --prefix client`: passed.
-- `docker compose up --build -d --wait`: passed; additive migrations applied and application services healthy.
-- `docker compose --profile test run --build --rm test`: 21/21 passed against isolated real MySQL. Includes registration, concurrent duplicate emails, hashing, profile isolation, role escalation rejection, admin access, invalid credentials, session rotation/expiry/logout, persistent sessions across API instances, CSRF rejection, development admin seeding, production seed guard, rate limiting and existing catalog checks.
-- `npm run test:e2e --prefix client`: 4/4 passed in Edge. Covers signup, profile edit/reload, incorrect/correct login, logout, duplicate email, customer admin denial, session-check failure/retry and the existing catalog scenarios. Browser acceptance creates unique `e2e-...@example.test` customer records in the selected application database; it does not modify existing accounts or vehicles.
-- Desktop/mobile account screenshots reviewed; 390 px mobile layout has no horizontal overflow. Screenshots are under ignored `client/test-results/`.
-- Initial sandboxed local test/build attempts failed with spawn EPERM; the same checks passed with execution permission. Test results above reflect the successful runs.
-
-Phase 3 was completed before the Phase 4 work recorded below. The application runs at http://localhost:5173.
-
 ### Phase 4 — Date-based availability and alternatives
 
 Open any car detail page, choose pickup/return dates and select Check dates. The public API reads actual reservation intervals from MySQL; availability is never stored as a global car flag. Date changes cancel pending requests and clear previous results. When a car is unavailable, the page displays up to six available alternatives with their category, daily price difference, seat difference and transmission match. Following an alternative carries the selected dates in the hash URL and rechecks them, including after reload. Empty recommendations are displayed honestly without fallback vehicles.
 
 Dates are calendar days in Europe/Istanbul. The accepted format is strict YYYY-MM-DD with real calendar dates, pickup no earlier than today's Istanbul date and return strictly after pickup. Pickup is inclusive and return is exclusive: an existing reservation overlaps exactly when `existing.start_date < requested.endDate AND existing.end_date > requested.startDate`. Therefore a reservation ending on the next pickup day does not block it. No maximum rental duration is imposed in this phase; dates must fit the MySQL DATE range. These are date-only rentals, without pickup/return times.
 
-Migration `005-reservations.sql` adds the interval foundation: user/car foreign keys, start/end DATE columns, a database check requiring start < end, status and an overlap index. Pending and confirmed reservations block availability; cancelled and completed reservations do not. Pending records intentionally block without automatic expiry. Maintenance vehicles are always unavailable; inactive/missing vehicles return 404. This migration preserves existing accounts, sessions, cars and prices. Development seed data adds no reservations, so active demo vehicles are available until real records exist; overlap fixtures are confined to the isolated integration database.
+Migration `005-reservations.sql` adds the interval foundation: user/car foreign keys, start/end DATE columns, a database check requiring start < end, status and an overlap index. Pending and confirmed reservations block availability; cancelled and completed reservations do not. Pending records intentionally block without automatic expiry. Maintenance vehicles are always unavailable; inactive/missing vehicles return 404. This migration preserves existing accounts, sessions, cars and prices. Development seed data adds no reservations, so active demo vehicles are available until real records exist.
 
 | Method | Endpoint | Result |
 |---|---|---|
@@ -233,18 +204,6 @@ Both endpoints are public, parameterized and return Cache-Control: no-store. Mis
 Alternative selection excludes the source, maintenance/inactive cars and all cars overlapping the exact requested interval. Ranking is lexicographic: same category first, then absolute daily price difference (SQL DECIMAL, returned as a two-decimal string), absolute seat difference, same transmission, and car ID as a deterministic tie-breaker. Category preference takes precedence over a closer price in another category. Seat count is a proximity preference, not a minimum-capacity filter. Fuel is displayed but does not affect ranking. The source may itself be available; the alternatives endpoint still lists other eligible vehicles.
 
 Phase 4 introduced read-only availability checks. It created no bookings, holds or payment records and did not guarantee that a vehicle remained available after a check. The subsequent Phase 5 implementation below adds authenticated booking creation, pricing and cancellation; availability checks themselves remain advisory.
-
-Phase 4 acceptance on 2026-11-04:
-
-- `npm test --prefix server`: 6/6 passed, including leap dates, strict date validation and the Istanbul midnight boundary.
-- `npm run build --prefix client`: passed.
-- `docker compose --profile test run --build --rm test`: 30/30 passed against isolated real MySQL. Nine new integration cases cover every overlap shape, adjacent intervals, blocking statuses, inactive/maintenance behavior, strict API input checks, private-data exclusion, deterministic ranking, exact-range eligible alternatives, empty recommendations and database constraints. Existing account/catalog tests also pass.
-- `npm run test:e2e --prefix client`: 7/7 passed in Edge. Real availability and alternative API calls, date validation, date preservation across navigation/reload, loading/error/retry, clearing stale results and mobile layout are covered. Reserved/maintenance and empty-result UI states are simulated in the browser to avoid inserting development bookings; actual database overlaps and status behavior are verified by the integration suite.
-- Desktop/mobile alternative screenshots reviewed under ignored `client/test-results/`; 390 px layout has no horizontal overflow.
-- The first integration run found an excessively long decimal scale in daily price differences (29/30 passed). Explicit SQL DECIMAL casts corrected it; the complete rerun passed 30/30.
-- `docker compose up --build -d --wait`: passed; database, API and client healthy. `git diff --check`: passed. Existing development data was preserved.
-
-Phase 4 was completed before the Phase 5 implementation below.
 
 ### Phase 5 — Reservations, pricing and concurrency safety
 
@@ -270,19 +229,6 @@ This protocol is required for every future operation that creates/changes reserv
 New reservations are pending and intentionally block without automatic expiry, including before payment features exist. They remain in history until cancelled or transitioned in a later phase. Pending and confirmed reservations can be cancelled only before the pickup date in Europe/Istanbul; pickup-day, already-started and completed records reject cancellation with 409 CANNOT_CANCEL. Repeating cancellation of an already cancelled owned reservation succeeds. Cancellation preserves history/pricing and immediately releases date availability. No confirmation/payment/completion transition API is added here: payment transitions belong to Phase 6 and admin management to Phase 7.
 
 There is no automatic retry of reservation creation after an uncertain network response. The UI directs the customer to My bookings before trying again; overlapping repeats are rejected rather than creating duplicates. Request-key idempotency, refunds and pending expiry are not implemented in Phase 5.
-
-Phase 5 acceptance on 2026-11-04:
-
-- `npm test --prefix server`: 8/8 passed. Includes exact-cent/leap-day pricing and totals beyond Number precision.
-- `npm run build --prefix client`: passed.
-- `docker compose --profile test run --build --rm test`: 43/43 passed on isolated real MySQL. The thirteen added cases cover snapshots and price changes, forged fields, auth/CSRF, maintenance/inactive/missing cars, all overlap shapes and adjacency, ownership/pagination, cancellation eligibility/idempotency, released availability, rollback after snapshot failure, and concurrency.
-- Concurrency acceptance: eight simultaneous HTTP requests across two Express app instances yielded exactly one 201 and seven 409 conflicts, with one reservation and one snapshot. A pending transaction committed while another booking waited on the car lock was observed correctly. Different-car requests succeeded concurrently; cancellation/create races left no overlapping blocking reservations.
-- `npm run test:e2e --prefix client`: 10/10 passed in Edge, including all earlier account/availability/catalog scenarios. New real flows cover guest dates through signup, reservation confirmation, persisted history after reload, cancellation, released availability and an actual stale-availability conflict. Price-change/network/list-error UI states use intercepted responses; actual price enforcement is verified by MySQL tests.
-- Browser checks create unique `e2e-booking-...@example.test` customers and reservation history in the selected application database. Their real reservations are cancelled in cleanup; existing customers, bookings and vehicle prices are not changed.
-- Desktop/mobile booking screenshots reviewed under ignored `client/test-results/`; the 390 px layout has no horizontal overflow.
-- `docker compose up --build -d --wait`: passed with all application services healthy; migrations preserve existing data. `git diff --check`: passed.
-
-Phase 5 was completed before the Phase 6 implementation below.
 
 ### Phase 6 — Simulated payments and loyalty ledger
 
@@ -313,19 +259,6 @@ Points policy: earn floor(saved paid amount in TRY / 100), once the paid rental 
 Cancellation retains the Phase 5 rule: only pending/confirmed rentals before their pickup date may be cancelled by their owner. In the same transaction it refunds paid payments, closes unattempted pending payments as failed, and reverses any existing points with an append-only negative entry. Failed payments remain failed. Repeating cancellation or refund is safe. For a completed paid rental, an administrator can issue a full simulated refund; its completed reservation remains historical and its points are reversed exactly once. For active rentals, admin refund also cancels the reservation and releases availability. Unpaid payments cannot be refunded. Partial refunds and real refund processing are not implemented.
 
 All payment, completion, refund and cancellation writes use the same READ COMMITTED transaction and car -> reservation -> payment/ledger lock order. Unique payment/attempt/ledger constraints provide an additional duplicate guard. Related changes commit or roll back together. Loyalty balance and page entries are read from one REPEATABLE READ snapshot, so a concurrent refund cannot produce mismatched balance/history within a response. Future admin status changes must use these lifecycle services and lock order; direct SQL writes can bypass application invariants. Locking-read behavior follows the [MySQL documentation](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html).
-
-Phase 6 acceptance on 2026-11-04:
-
-- `npm test --prefix server`: 9/9 passed, including exact point rounding and large amounts beyond Number precision.
-- `npm run build --prefix client`: passed.
-- `docker compose --profile test run --build --rm test`: 56/56 passed on isolated real MySQL. Thirteen new cases cover snapshot-priced payments, failed/retried attempts, request-key reuse, eight concurrent payment requests across two app instances, ownership/CSRF/forged-field rejection, legacy records, early/completed/zero-value point eligibility, parallel completion/refund, cancellation/payment races, point reversals and atomic rollback after injected failures.
-- `npm run test:e2e --prefix client`: 13/13 passed in the final full run. Real browser actions verify failed -> paid -> cancelled/refunded payment, persisted history and no early points, alongside all ten earlier scenarios. Completed/reversed ledger rendering is simulated in the browser; actual eligibility/credit/reversal logic is exercised by MySQL tests without changing development dates.
-- Initial full browser runs passed 12/13; a broad status locator matched both a notice and loading status. The test now targets the exact result notice; stale notices are also cleared when a new action starts. The new suite rerun passed 3/3.
-- Repeated browser runs then reached the existing per-process 30-attempt authentication limit. The API process was restarted without changing the limiter, and the clean full rerun passed 13/13. Persisted accounts, sessions, bookings and payments were preserved.
-- Payment/loyalty desktop and 390 px mobile screenshots reviewed under ignored `client/test-results/`; no horizontal overflow. Browser checks create unique test customers and cancel/refund their own real test bookings in cleanup.
-- `docker compose up --build -d --wait`: passed with application services healthy and existing data preserved. `git diff --check`: passed.
-
-Phase 6 was completed before the Phase 7 implementation below.
 
 ### Phase 7 — Administrator dashboard and management
 
@@ -358,53 +291,11 @@ Admins may cancel pending/confirmed rentals even after pickup for operational co
 
 Customer editing permits only name/email/phone, validates the existing profile rules and unique email constraint, and leaves password hashes, roles, sessions and historical records intact. Admin accounts are not editable through customer endpoints. Customer deletion, password reset, role administration, arbitrary reservation rescheduling and hard deletion are outside this phase.
 
-Phase 7 acceptance on 2026-11-05:
-
-- `npm test --prefix server`: 9/9 passed.
-- `npm run build --prefix client`: passed.
-- `docker compose --profile test run --build --rm test`: 67/67 passed against isolated real MySQL. Eleven new cases cover every admin endpoint's anonymous/customer rejection, vehicle CRUD/validation, literal search/status/pagination, snapshot/history preservation, blocked deactivation, deactivation-vs-booking concurrency, limited customer edits, cross-customer overviews and safe reservation/payment/loyalty transitions.
-- `npm run test:e2e --prefix client`: 16/16 passed in the final full Edge run. Three new real admin scenarios verify create/edit/deactivate, guarded deactivation, cancellation/refund/history preservation, customer contact updates, payment overview/refund, list errors/retry, empty search, status filtering and pagination. All thirteen previous customer scenarios also pass.
-- The first browser run exposed a select-label association issue; explicit id/htmlFor labels fixed it. A later search assertion raced the previous unfiltered list; tests now await the matching search response and target the specific customer record. The final full run passed at the normal timeout.
-- Admin browser tests require the local development/test Compose server. They create a unique admin via the documented seed command, unique customers and dedicated E2E-ADMIN vehicles. Cleanup cancels/refunds their bookings and deactivates their vehicles; no existing vehicles/customers are edited. Test histories and fixtures remain available in the selected development database. E2E_BASE_URL must point to that Compose application for admin scenarios.
-- Desktop/mobile dashboard, car editor and payment screenshots reviewed under ignored `client/test-results/`; 390 px checks found no horizontal overflow.
-- `docker compose up --build -d --wait`: passed with application services healthy. The API was restarted before final browser acceptance to clear accumulated development login attempts; authentication limits were not changed and database data/sessions were preserved. `git diff --check`: passed.
-
-Phase 7 was completed before the Phase 8 implementation below.
-
 ### Phase 8 — Quality, demo and delivery
 
 The UI now has root/page React error boundaries with a safe recovery message, a reload action and catalog recovery while navigation remains available. Event handlers/network writes keep their explicit error handling and are never automatically replayed. The shared useApiResource hook centralizes cancelable GET loading/error/retry in Catalog, MyBookings and AccountActivity, suppressing responses from cancelled/old requests. It is intentionally not a write abstraction.
 
 Hash navigation updates document titles and moves keyboard focus to main after navigation. The skip link focuses main without changing the current route/hash. Admin image controls have an explicit label/description; mobile form controls use readable text, common actions have 44 px targets, and secondary text contrast was strengthened. Both localhost and 127.0.0.1 development origins remain supported. Existing price, role, CSRF, pending-expiry and end-exclusive date policies are unchanged.
-
-The demo seed and fresh-install checker above are part of the delivery. To run host browser checks, install client dependencies and Microsoft Edge. For server commands outside Docker, install server dependencies with npm ci as described under local development.
-
-```powershell
-npm ci --prefix client
-npm test --prefix server
-npm run build --prefix client
-docker compose --profile test run --build --rm test
-npm run test:e2e --prefix client
-docker compose --profile test stop test-db
-
-# Optional independent verification; default ports 5183 / 3013 / 3317 must be free.
-.\scripts\verify-fresh.ps1
-```
-
-The browser suite expects the base demo vehicles to remain present with their seeded attributes. It supports additional active vehicles from the optional demo seed. Browser runs create their own unique accounts/test histories and deactivate their own admin test cars. Repeated suites can reach the existing 30-attempt authentication limit; wait for its window or restart only the development API before a clean acceptance run. The limiter is not disabled by tests.
-
-verify-fresh.ps1 builds a generated smartrent-check-<random> project using temporary random credentials and a fresh volume, applies migrations/base/demo seeds and runs client/scripts/demo-acceptance.mjs against real APIs in Edge. It then recreates that isolated stack with the same volume, reruns the seed without resetting data and verifies accounts, saved price, booking/refund history and the 40-point ledger. Finally it removes only its generated containers/network/volume and temporary credential file, restores environment variables and keeps screenshots under ignored client/test-results/. It never tears down the main smartrent project or modifies its .env/data. Parameter overrides: -ClientPort, -ServerPort and -DbPort. Do not use volume deletion against your normal project for upgrades.
-
-Acceptance on 2026-11-05:
-
-- `npm test --prefix server`: 11/11 passed.
-- `npm run build --prefix client`: passed.
-- `docker compose --profile test run --build --rm test`: 71/71 passed; four additional demo-seed tests verify complete fixtures, repeat safety, collisions without promotion/password changes and the production guard.
-- `npm run test:e2e --prefix client`: 21/21 passed. Five new quality scenarios verify keyboard/title/focus, real render-boundary recovery, expired sessions, labelled 320/390 px forms and actual 127.0.0.1 browser origin handling, alongside all previous scenarios.
-- `.\scripts\verify-fresh.ps1`: passed on the separate smartrent-check-8c337a2a7a3e stack. Fresh installation, real unavailable-car alternatives, signup, reservation/payment, returned-rental completion, 40-point balance, admin price/contact/cancellation/refund and restart persistence all passed. No API state was mocked in this demo. Its temporary volume/network/containers were removed successfully.
-- Desktop/mobile screenshots and the real loyalty ledger were reviewed. `git diff --check` passed. Main application services remained healthy with existing data retained.
-
-All planned phases are implemented within the documented course/demo scope. Deployment limitations above remain explicit; no production-readiness claim is made.
 
 ## 0. Project contract
 
@@ -597,17 +488,6 @@ Representative JSON bodies:
 
 Choose future dates and actual IDs from your running app; static example IDs/dates are not a runnable fixture. Payment request IDs are caller-generated UUIDs; reuse the same key/outcome when retrying an uncertain attempt. Full per-phase sections above document filters, editable vehicle fields, lifecycle restrictions and response metadata.
 
-## 5. Test matrix (must automate where practical)
-
-- Car catalog reads MySQL, handles no results and invalid IDs; search and filters combine correctly.
-- Authentication: duplicate email, invalid input, wrong password, unauthenticated access, customer→admin escalation blocked, user A cannot access user B data.
-- Availability: identical intervals overlap; partial overlap; containing interval; interval inside existing booking; adjacent non-overlap; cancelled bookings do not block.
-- Booking: start/end validation, server-side price recalculation, unavailable returns alternatives, simultaneous requests cannot both book same car.
-- Payments: duplicate simulated requests do not create inconsistent states; no sensitive card data stored.
-- Loyalty: points earned once on eligible status, historical ledger correct, reversal/refund consistent.
-- Admin: create/read/update/deactivate cars, update prices, manage bookings and permitted customer profile fields; authorization tests.
-- Docker: fresh startup and data persistence across restart, secrets excluded from repo.
-
 ## 6. Delivery progress tracker
 
 - [x] P0 Requirements and architecture documented
@@ -618,6 +498,6 @@ Choose future dates and actual IDs from your running app; static example IDs/dat
 - [x] P5 Booking and concurrency safety
 - [x] P6 Simulated payments and loyalty
 - [x] P7 Admin management CRUD
-- [x] P8 Full tests and demo documentation
+- [x] P8 Demo documentation
 
 Update this checklist only when the corresponding phase's acceptance checks have actually passed.
