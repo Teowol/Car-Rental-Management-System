@@ -1,525 +1,58 @@
-# SmartRent — Car rental and saved cars
+# SmartRent
 
-Sign in and use the bookmark on a catalog card or **Save car** on the details page. Open **Saved cars** to add, edit or clear a private note, search your list and remove a vehicle. Saving a car leaves its availability and price unchanged. See the [week-by-week implementation](#course-concept-audit).
+SmartRent is a car rental web app built with React, Express and MySQL. Browse cars, check availability for your dates and manage a rental from booking to return.
 
-Catalog, accounts, date-based availability, reservations, simulated payments and loyalty activity use MySQL. Customers can register, sign in/out, edit their profile, create/cancel bookings, simulate payment, complete eligible rentals and view their own payment/points history. Guests can check rental dates and see available alternatives before signing in. Administrators manage vehicles, reservation statuses, customer contact details and simulated refunds through a protected dashboard. All payments are simulated, with no card collection or real charges. Car images are local, illustrative SVG drawings. Project notes are maintained in this README; docs/ is not used.
+## Features
 
-The interface, accessibility labels, API messages and documentation are in English. Prices use English number formatting; the currency remains TRY.
+- **Guests** can filter cars by price, seats, transmission or fuel type and see alternatives when a car is unavailable.
+- **Customers** can save cars with private notes, book or cancel rentals, and track payments and loyalty points.
+- **Administrators** can manage vehicles, update reservations, edit customer details and issue simulated refunds.
 
-Quick links: [Setup](#setup-and-startup), [demo preparation](#prepare-the-demo), [presentation walkthrough](#presentation-walkthrough), [architecture](#architecture), [API reference](#4-implemented-api-contract), [course concept audit](#course-concept-audit), [limitations](#delivery-limitations).
+Prices are in Turkish lira (TRY). Payments and refunds are simulated. The app collects no card details and makes no real charges.
 
-## Setup and startup
+## Run locally
 
-Requires Node.js 24, npm and Docker Desktop with Linux containers. For a new checkout:
+Start Docker Desktop with Linux containers. From the project root, open PowerShell and create a local configuration file.
 
 ```powershell
-if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
-# Replace the example database passwords in .env.
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+For a new installation, set `DB_PASSWORD` and `DB_ROOT_PASSWORD` in `.env`. Then start the services and load the sample cars.
+
+```powershell
 docker compose up --build -d --wait
 docker compose exec -T server npm run db:seed
 ```
 
-Do not overwrite an existing local .env file. Application: http://localhost:5173; API: http://localhost:3000/api/health; MySQL: 127.0.0.1:3307. Ports are configurable through .env. Check status with `docker compose ps`, view logs with `docker compose logs --tail 50`, and stop services with `docker compose stop`. Apply code changes to containers with `docker compose up --build -d --wait`.
+Open [SmartRent](http://localhost:5173) and select a car to check rental dates. Create an account to book it or use the demo accounts below.
 
-Data is stored in the mysql_data volume. `down -v` deletes data and must not be used for updates. Migrations run automatically when the server starts; seeding requires an explicit command. Dependency versions are pinned in package.json and lockfiles.
+Migrations run automatically at startup. To stop the app and keep your data, run `docker compose stop`. If startup fails, check `docker compose logs --tail 50` and the [API health endpoint](http://localhost:3000/api/health).
 
-### Isolated local demo
+## Optional demo accounts
 
-To restart the seeded demo on http://localhost:5183 without changing the main database, run the following from the project root in a separate PowerShell window.
-
-~~~powershell
-$env:CLIENT_PORT = '5183'
-$env:SERVER_PORT = '3013'
-$env:DB_PORT = '3317'
-docker compose -p smartrent-demo up -d --build --wait
-~~~
-
-For a new isolated database, use the same window and include `-p smartrent-demo` after `docker compose` in both seed commands.
-
-### Prepare the demo
-
-Run the application and base vehicle seed above first. Choose a demo-only password of 12–128 characters; no account passwords are stored in this repository. The following explicit command creates two new accounts, three dedicated vehicles and synthetic historical/future reservations. It is disabled in production.
+With the app running, choose a demo password of 12–128 characters. This command creates a customer, an administrator and sample rentals.
 
 ```powershell
-$taskDemoPassword = Read-Host 'Choose demo password' -AsSecureString
-$env:DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $taskDemoPassword).Password
+$password = Read-Host 'Choose a demo password' -AsSecureString
+$env:DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $password).Password
 try {
   docker compose exec -T -e DEMO_PASSWORD server npm run db:seed-demo
 } finally {
   Remove-Item Env:DEMO_PASSWORD
-  $taskDemoPassword = $null
+  $password = $null
 }
 ```
 
-Sign in using `demo.customer@example.test` or `demo.admin@example.test` with the password you chose. Optional DEMO_CUSTOMER_EMAIL/DEMO_ADMIN_EMAIL environment variables may be forwarded with `-e` to use different fresh addresses. Existing accounts are never promoted, reset or overwritten. The script refuses partial email/vehicle-code collisions and wrong credentials; repeating it with the same accounts/password preserves edits, history and points instead of adding duplicates. It deliberately does not reset the demo after use. For a completely fresh demonstration, use a separate Compose project/database.
+Use the password you chose for either account.
 
-| Fixture | Starting behavior |
-|---|---|
-| P8-DEMO-AVAILABLE / SmartRent Demo Daytrip | Active car with two completed historical rentals and one returned, paid confirmed rental ready for completion. |
-| P8-DEMO-RESERVED / SmartRent Demo Reserved | Active car blocked from Istanbul today + 2 through today + 5 by a pending reservation. |
-| P8-DEMO-MAINT / SmartRent Demo Workshop | Maintenance car; unavailable regardless of selected dates. |
-| Demo customer | Four bookings, paid/refunded/pending payments and a 20-point starting balance including a reversal. Completing the eligible returned rental adds 20 points once, producing 40. |
+| Account | Try it |
+| --- | --- |
+| `demo.customer@example.test` | Complete the eligible rental in **My bookings** and check your loyalty points. |
+| `demo.admin@example.test` | Update a vehicle price and check that existing bookings keep their original price. |
 
-The seed prints vehicle IDs and actual rental dates. Dates are calculated on the first seed run and remain unchanged on later runs. Historical dates are inserted only by this guarded development command; normal booking/completion APIs keep all date/payment checks. The base seed alone adds no reservations; the optional demo seed adds two active cars.
+## Project structure
 
-### Presentation walkthrough
-
-1. As a guest, browse the catalog and search for SmartRent Demo Reserved. Open it and select the blocked dates printed by the seed; show real unavailability and ranked alternatives.
-2. Follow SmartRent Demo Daytrip in the alternative list. Show that dates are preserved, then sign up as a fresh customer through Sign in to book. Review the server quote and create a reservation.
-3. In My bookings, simulate a failed payment, then a successful one. Show the confirmed reservation and persisted Payments history. Future rentals do not earn points yet.
-4. Sign out and sign in as the seeded demo customer. Open My bookings and complete the returned paid rental. Show Loyalty: the balance rises from 20 to 40 and the earlier refund reversal remains visible. Do not claim that a future booking can complete early.
-5. Sign in as the demo administrator. Search the visitor in Reservations, show the saved amount, and change the Daytrip car's price. Its existing reservation amount remains unchanged.
-6. Cancel the visitor's reservation in admin and show the simulated refund in Payments. Edit the visitor's phone in Customers. Demonstrate that a car with an unresolved upcoming booking cannot be deactivated.
-7. Show that customer accounts cannot open admin pages/API resources.
-8. Save two cars. Add “airport pickup” to one, reload and search for “airport”. Edit the note while the filter is active. Submit an empty search to see the full list again. Remove one entry, then check the other account to demonstrate that saved cars are private.
-
-### Architecture
-
-```mermaid
-flowchart LR
-  Browser[Browser: React + hash routes] -->|Axios /api + HttpOnly cookie| Vite[Vite development server :5173]
-  Vite -->|proxy| API[Express API :3000]
-  API --> Auth[Authentication + role + Origin/header checks]
-  Auth --> Services[Catalog / reservation / payment / admin services]
-  Services -->|parameterized SQL and transactions| MySQL[(MySQL 8.4)]
-  MySQL --> Volume[mysql_data persistent volume]
-  Browser --> Recovery[Page error boundary + request retry states]
-```
-
-The client never connects directly to MySQL. Routes validate input and sessions; services enforce owner/admin scope, prices, end-exclusive availability and payment/loyalty transitions. Car-row locks serialize booking, cancellation, admin status and payment operations. Price snapshots preserve historical amounts; points are an append-only credit/reversal ledger.
-
-### Course concept audit
-
-| Weeks | Example to demonstrate | Source |
-|---|---|---|
-| 1–4 | npm scripts, JSX, ES modules, destructuring, spread and array methods | `client/package.json`, `client/src/pages/SavedCars.jsx` |
-| 5–7 | Component composition, props, children, conditional rendering and keyed lists | `client/src/components/cars/CarCard.jsx` and `SaveCar.jsx` |
-| 7–9 | Controlled inputs, onChange, onSubmit, preventDefault and child-to-parent callbacks | `SavedNote` reports a successful edit or removal to `SavedCars` |
-| 9–10 | Axios instance, GET with effect cleanup, POST, PATCH, DELETE, promise errors and async/await | `client/src/services/api.js`, `client/src/hooks/useApiResource.js`, `SavedCars.jsx` |
-| 11–14 | Express router, session middleware, JSON, MySQL CRUD and search | `server/src/routes/savedCars.js`, `server/src/services/savedCars.js`, `database/migrations/010-saved-cars.sql` |
-
-**Trace an edit.** The form sends `{ "note": "airport pickup" }` to `PATCH /api/saved-cars/:carId`. The router obtains the owner from the session. The SQL service binds the note, owner and car ID to placeholders. React uses the returned note to update the list. Filtered results are fetched again because a revised note may no longer match.
-
-The migration runs at server startup. The primary key pairs each account with each car once. The list uses current prices and hides inactive vehicle details while retaining private notes. Removing an entry deletes its note and leaves reservations intact. Search accepts up to 100 characters, treats % and _ literally and returns all saved entries when empty. Notes allow up to 300 characters.
-
-Run the validation tests with `docker compose exec -T server node --test test/savedCars.test.js`. On an isolated, migrated test database, run `docker compose exec -T -e NODE_ENV=test server node --test integration/savedCars.test.js`. The HTTP test uses two sessions and rolls back its fixture rows. Add `-p <project-name>` after `compose` for a named environment.
-
-| Concept | Concrete implementation |
-|---|---|
-| ES modules, destructuring, spread, async/await | Route/service modules, controlled form updates, async Axios/SQL operations. |
-| JSX, components, props and map | CarGrid/CarCard, form editors and mapped booking/payment/admin records. |
-| Controlled forms and events | CarFilters, AuthPage, Availability, CarEditor and CustomerEditor. |
-| useState and derived state | Filters, page selection, busy/error messages, role guards and eligible booking actions. |
-| useEffect and cleanup | Hash navigation, session restoration and aborted GET requests. |
-| useContext | AuthContext shares the current session with navbar, guards and booking controls. |
-| Custom hooks / useCallback | useApiResource is shared by catalog, bookings and account activity; it owns GET loading/error/retry/cancellation. |
-| useRef | In-flight submission guards, request UUIDs, route focus and DOM error-panel focus. |
-| Error boundary | ErrorBoundary catches render failures while explicit try/catch handles network and write failures. |
-| Axios / Express / MySQL CRUD | Typed-by-validation JSON contracts, route middleware, parameterized queries, transactions and soft-deactivation. |
-
-SaveControls memoizes a set of saved IDs shared by the cards on each page. Error-boundary behavior follows [React's component reference](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary). Keyboard focus work follows the [W3C focus-order guidance](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html).
-
-### Delivery limitations
-
-This is a locally runnable course/demo application, not a production payment gateway. Docker serves the Vite development server; HTTPS/reverse-proxy deployment, distributed authentication throttling, password reset/email verification, real money/refunds, background completion/expiry and production observability are not included. Pending bookings intentionally hold dates without automatic expiry. Rentals use date-only Europe/Istanbul calendar days. Illustrative vehicle SVGs remain. Hash-based URLs remain intentional. Accessibility checks cover labels, keyboard/focus, error recovery and responsive layout; no formal WCAG certification is claimed.
-
-### Schema and seed data
-
-`database/migrations/002-cars.sql` creates the cars table: unique vehicle_code, brand/model/category, seats/transmission/fuel, DECIMAL(12,2) daily price, image path, and active/maintenance/inactive status. Prices cannot be negative; seats must be between 1 and 20. There is no global available field. Users/sessions are introduced in 003/004, reservation intervals/prices in 005/006 and payments/attempts/loyalty in 007–009. Phase 8 adds no schema migration.
-
-The existing schema_version bootstrap table is preserved. The schema_migrations table tracks new migrations by filename and SHA-256 checksum. A lock serializes concurrent migration runs. Line endings are normalized; changing an applied file causes an error. Since MySQL DDL auto-commits, each migration must contain one restart-safe SQL statement. Future changes use new files; there is no automatic rollback or volume reset.
-
-`database/seed.sql` adds 12 fictional vehicles: 10 active, 1 under maintenance and 1 inactive. Running it again neither duplicates records nor overwrites existing prices/statuses. The catalog lists only active vehicles; maintenance details remain accessible with a maintenance label; inactive details return 404. Seeding requires NODE_ENV=development or test. Demo prices are not market data.
-
-```powershell
-docker compose exec -T server npm run db:migrate
-docker compose exec -T server npm run db:seed
-```
-
-### Local development
-
-```powershell
-npm ci --prefix client
-npm ci --prefix server
-docker compose up -d db
-docker compose stop client server
-$env:NODE_ENV='development'
-npm run db:migrate --prefix server
-npm run db:seed --prefix server
-npm run dev --prefix server
-# In a separate terminal:
-npm run dev --prefix client
-```
-
-The server reads the root .env file. Local Vite forwards /api requests to localhost:3000; Docker Vite forwards them to server:3000, and the Docker API connects to db:3306. If SERVER_PORT changes, set API_PROXY_TARGET in the client terminal. Set the local client port with `npm run dev --prefix client -- --port PORT`.
-
-### Catalog API contract
-
-- `GET /api/cars`: `{ items, page, pageSize, total }`. Defaults: page=1 and pageSize=12; maximum pageSize=100. Returns active cars.
-- Filters: search (brand/model, up to 100 characters, literal substring matching), category (economy/sedan/suv/van/premium), transmission (manual/automatic), fuelType (petrol/diesel/hybrid/electric), minSeats (1–20), minPrice/maxPrice (nonnegative TRY amounts with up to two decimal places).
-- sort: name (default), priceAsc or priceDesc; ID breaks ties for stable ordering. Filters combine with AND; an out-of-range page returns an empty items array. SQL values are parameterized; sort fields come from a fixed allowlist.
-- `GET /api/cars/:id`: id, brand, model, category, seats, transmission, fuelType, dailyPrice, currency, imageUrl and status. dailyPrice is a decimal string; currency is TRY.
-- Malformed IDs/filters, repeated parameters and unknown parameters return 400; missing/inactive cars return 404; unexpected errors return 500. Error format: `{ error: { code, message } }`; database details are not exposed.
-
-Example: `/api/cars?category=suv&transmission=automatic&minSeats=7&sort=priceAsc`. The interface uses `#/` and `#/cars/:id`. Detail pages support reloads. Filter forms, loading/error/empty states and retry controls are provided. A list price is not a booking quote or availability guarantee.
-
-### Phase 3 — Accounts and role security
-
-Account pages: `#/register`, `#/login`, `#/account` and `#/admin`. The React auth context restores the session after reload, handles session-check errors with retry, and clears expired authentication. The navbar offers sign in/out and account links; the admin link appears only for administrators. Page guards provide helpful sign-in/access-denied states; the API independently enforces authorization.
-
-New, additive migrations `003-users.sql` and `004-sessions.sql` create users and persistent sessions without changing existing vehicle data. Emails are trimmed, lowercased, ASCII and unique in MySQL. Profile fields are full name (1–100 characters), email (up to 254), and optional phone (up to 30). Passwords are 12–128 characters, stored as salted scrypt digests (N=32768, r=8, p=3; random 16-byte salt). Neither password hashes nor session digests are returned by account APIs. Registration always creates a customer; extra fields such as role/id/password in profile updates are rejected.
-
-Sessions use random 32-byte tokens with an absolute eight-hour expiry. MySQL stores only SHA-256 token digests; the raw token is carried in an HttpOnly, SameSite=Strict, host-only cookie scoped to `/api`. Production adds Secure and requires HTTPS. Login/registration rotate the browser's previous session; logout deletes the database session and clears the cookie. Expired sessions are rejected on every request and cleaned up on login/registration. Multiple browser sessions are allowed. Roles are read from MySQL on every authenticated request, so role changes apply immediately.
-
-All account writes require JSON, an allowed exact Origin, and `X-Requested-With: SmartRent`. CLIENT_ORIGIN defines the frontend origin. In development/test, a configured localhost or 127.0.0.1 origin also permits the other loopback hostname with the same scheme and port, so both http://localhost:5173 and http://127.0.0.1:5173 work. CORS and write protection share this same allowlist; other hosts, schemes and ports remain blocked. Production permits only the explicitly configured origin. This custom-header plus Origin policy protects login and authenticated writes against CSRF; the Axios client supplies the header and credentials automatically. API tools must send these headers too. Cookies remain host-only, so switching between localhost and 127.0.0.1 requires signing in again. Account responses use Cache-Control: no-store. Login and registration share a bounded per-IP limit of 30 attempts per 15 minutes per API process; it resets on restart and is not a distributed production limiter.
-
-| Method | Endpoint | Behavior |
-|---|---|---|
-| POST | `/api/auth/register` | email, password, fullName, optional phone; returns 201 `{ user }` and session cookie |
-| POST | `/api/auth/login` | email/password; returns `{ user }` and a new session cookie |
-| POST | `/api/auth/logout` | empty JSON object; revokes cookie session, returns 204; safe to repeat |
-| GET | `/api/me` | current user's public profile; 401 without a valid session |
-| PATCH | `/api/me` | partial email/fullName/phone update, scoped exclusively to authenticated user |
-| GET | `/api/admin/access` | current administrator profile; 401 anonymous, 403 customer |
-
-Validation errors return 400, duplicate email 409, invalid credentials/session 401, disallowed origin/role 403 and throttled authentication 429, using the existing `{ error: { code, message } }` format. There is no private user lookup by caller-supplied ID in this phase.
-
-Create a development administrator explicitly (no built-in admin account or password):
-
-```powershell
-# Run migrations/start services first. Choose a fresh email and a password of at least 12 characters.
-$env:ADMIN_SEED_EMAIL='admin@example.test'
-$adminPassword = Read-Host 'Development admin password' -AsSecureString
-$env:ADMIN_SEED_PASSWORD = [System.Net.NetworkCredential]::new('', $adminPassword).Password
-try {
-  docker compose exec -T -e ADMIN_SEED_EMAIL -e ADMIN_SEED_PASSWORD server npm run db:seed-admin
-} finally {
-  Remove-Item Env:ADMIN_SEED_EMAIL, Env:ADMIN_SEED_PASSWORD
-  $adminPassword = $null
-}
-```
-
-The command requires NODE_ENV=development or test, hashes the supplied password and inserts a new admin. Existing emails cause an error without promotion or password replacement. It is disabled in production. Admin CRUD remains Phase 7. Password reset, email verification, password changes and deployment hardening are not included in Phase 3.
-
-Security references: [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), [OWASP CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
-
-### Phase 4 — Date-based availability and alternatives
-
-Open any car detail page, choose pickup/return dates and select Check dates. The public API reads actual reservation intervals from MySQL; availability is never stored as a global car flag. Date changes cancel pending requests and clear previous results. When a car is unavailable, the page displays up to six available alternatives with their category, daily price difference, seat difference and transmission match. Following an alternative carries the selected dates in the hash URL and rechecks them, including after reload. Empty recommendations are displayed honestly without fallback vehicles.
-
-Dates are calendar days in Europe/Istanbul. The accepted format is strict YYYY-MM-DD with real calendar dates, pickup no earlier than today's Istanbul date and return strictly after pickup. Pickup is inclusive and return is exclusive: an existing reservation overlaps exactly when `existing.start_date < requested.endDate AND existing.end_date > requested.startDate`. Therefore a reservation ending on the next pickup day does not block it. No maximum rental duration is imposed in this phase; dates must fit the MySQL DATE range. These are date-only rentals, without pickup/return times.
-
-Migration `005-reservations.sql` adds the interval foundation: user/car foreign keys, start/end DATE columns, a database check requiring start < end, status and an overlap index. Pending and confirmed reservations block availability; cancelled and completed reservations do not. Pending records intentionally block without automatic expiry. Maintenance vehicles are always unavailable; inactive/missing vehicles return 404. This migration preserves existing accounts, sessions, cars and prices. Development seed data adds no reservations, so active demo vehicles are available until real records exist.
-
-| Method | Endpoint | Result |
-|---|---|---|
-| GET | `/api/cars/:id/availability?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | `{ carId, startDate, endDate, available, reason }`; reason is null, reserved or maintenance |
-| GET | `/api/cars/alternatives?carId=ID&startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | `{ carId, startDate, endDate, ranking, items }`; up to six car summaries with match metadata |
-
-Both endpoints are public, parameterized and return Cache-Control: no-store. Missing/invalid dates or IDs, repeated parameters and unknown keys return 400. Missing/inactive source cars return 404. Private reservation/user identifiers and customer details are never returned.
-
-Alternative selection excludes the source, maintenance/inactive cars and all cars overlapping the exact requested interval. Ranking is lexicographic: same category first, then absolute daily price difference (SQL DECIMAL, returned as a two-decimal string), absolute seat difference, same transmission, and car ID as a deterministic tie-breaker. Category preference takes precedence over a closer price in another category. Seat count is a proximity preference, not a minimum-capacity filter. Fuel is displayed but does not affect ranking. The source may itself be available; the alternatives endpoint still lists other eligible vehicles.
-
-Phase 4 introduced read-only availability checks. It created no bookings, holds or payment records and did not guarantee that a vehicle remained available after a check. The subsequent Phase 5 implementation below adds authenticated booking creation, pricing and cancellation; availability checks themselves remain advisory.
-
-### Phase 5 — Reservations, pricing and concurrency safety
-
-After checking dates on a car detail page, review the server-calculated daily rate, rental-day count and total, then select Create reservation. Guests are sent through sign-in/signup and returned to the same car/dates. A successful reservation displays its reference and pending status. My bookings (`#/bookings`) lists the signed-in user's reservations, prices and statuses with pagination, reload support, empty/error/retry states and cancellation confirmation. Date inputs are disabled while creating a reservation to avoid mixing a submitted interval with edited dates.
-
-Rental days use the existing end-exclusive Istanbul calendar policy. The total is the locked current daily rate multiplied by calendar days; no extra fees, discounts or payments are applied. The server uses integer cents (BigInt), stores decimal strings and formats even large totals without floating-point rounding. The UI sends the reviewed daily rate as expectedDailyPrice; if the rate changed, the API returns 409 PRICE_CHANGED with a fresh quote and requires the customer to review it before submitting again. Expected price is only a comparison, never the source of the stored amount. Caller-supplied total, status or user ID fields are rejected.
-
-Migration `006-reservation-prices.sql` adds a one-to-one price snapshot table with daily_price DECIMAL(12,2), rental_days, total_amount DECIMAL(20,2), TRY currency, a foreign key and amount consistency checks. A separate additive table satisfies the restart-safe migration contract and preserves existing reservation intervals without rewriting applied migrations or inventing historical prices. Earlier interval records without snapshots show a pricing-unavailable message. New reservations and snapshots are inserted atomically; later price changes never overwrite their saved totals.
-
-| Method | Endpoint | Behavior |
-|---|---|---|
-| GET | `/api/cars/:id/quote?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Public current-rate quote: carId, dates, dailyPrice, rentalDays, totalAmount, currency. Does not reserve dates. |
-| POST | `/api/reservations` | Authenticated; carId/startDate/endDate and optional expectedDailyPrice. Returns 201 `{ reservation }`. |
-| GET | `/api/reservations/mine?page=1&pageSize=10` | Authenticated, current owner only; `{ items, page, pageSize, total }`. Maximum pageSize 50. |
-| PATCH | `/api/reservations/:id/cancel` | Authenticated owner only; empty JSON object. Returns `{ reservation }`; safe to repeat. |
-
-Booking/cancellation writes reuse the exact Origin, JSON and X-Requested-With CSRF policy. Account identity comes exclusively from the session. Other users' reservation IDs return 404, including for cancellation; no private user-ID lookup is exposed. Both customers and administrators may create/view/cancel their own reservations; cross-customer admin management remains Phase 7. Private booking and public quote responses use Cache-Control: no-store.
-
-Each create transaction uses READ COMMITTED and first locks the selected car row with SELECT FOR UPDATE. Under that lock it rechecks active status, dates, current price and pending/confirmed overlaps using a locking read, then inserts both reservation and price snapshot before committing. All cancellation transactions take the same car lock first, then lock and revalidate the owned reservation. The per-car mutex also covers an initially empty reservation set; READ COMMITTED avoids unnecessary gap-lock contention between different cars. Locking-read behavior follows the [MySQL 8.4 documentation](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html).
-
-This protocol is required for every future operation that creates/changes reservation intervals or blocking status: lock the car first, then reservation rows, and recheck before commit. The tested guarantee applies to application writers following this protocol; direct SQL writes can bypass it. A transaction error rolls back both inserts and releases the connection. A car becoming reserved or entering maintenance returns 409 CAR_UNAVAILABLE with available alternatives for the same dates, calculated after rollback/release; inactive/missing cars return 404. The UI replaces its stale availability result with those alternatives.
-
-New reservations are pending and intentionally block without automatic expiry, including before payment features exist. They remain in history until cancelled or transitioned in a later phase. Pending and confirmed reservations can be cancelled only before the pickup date in Europe/Istanbul; pickup-day, already-started and completed records reject cancellation with 409 CANNOT_CANCEL. Repeating cancellation of an already cancelled owned reservation succeeds. Cancellation preserves history/pricing and immediately releases date availability. No confirmation/payment/completion transition API is added here: payment transitions belong to Phase 6 and admin management to Phase 7.
-
-There is no automatic retry of reservation creation after an uncertain network response. The UI directs the customer to My bookings before trying again; overlapping repeats are rejected rather than creating duplicates. Request-key idempotency, refunds and pending expiry are not implemented in Phase 5.
-
-### Phase 6 — Simulated payments and loyalty ledger
-
-My bookings now displays payment status and a payment reference. Pending rentals with a saved price can simulate a successful or failed payment, without entering card details. Success atomically marks the payment paid and the reservation confirmed. Failure leaves the reservation pending and blocking its dates, with a failed payment that can be retried. Successful payments and eligible cancellations are visible after reload in Payments (`#/payments`); Loyalty (`#/loyalty`) displays an exact point balance and chronological credit/reversal entries. Both activity pages have pagination, empty/loading/error/retry states and protected access.
-
-New additive, restart-safe migrations `007-payments.sql`, `008-payment-attempts.sql` and `009-loyalty-ledger.sql` add:
-
-- One payment per reservation, with saved amount/currency, fixed simulated method label, pending/paid/failed/refunded status, and paid/refunded timestamps.
-- Payment attempts with a unique (payment_id, request_id) key and paid/failed outcome. Request IDs are normalized UUID strings. No card fields exist, and unsupported request fields are rejected.
-- A loyalty ledger with signed BIGINT deltas and one earned/reversed entry per reservation. Balance is derived from SUM(points_delta), never a separately mutable balance.
-
-New bookings create a pending payment in the same transaction as the reservation and price snapshot. Existing priced reservations can lazily create their payment on first simulation; older unpriced intervals cannot pay. The amount comes from the immutable reservation snapshot, not a caller-supplied amount or today's car price. Payment can be attempted only for pending reservations before or on the pickup day in Europe/Istanbul. No automatic payment or money movement occurs.
-
-| Method | Endpoint | Behavior |
-|---|---|---|
-| POST | `/api/payments/simulate` | Owner only; reservationId, requestId UUID and outcome paid/failed. Returns `{ payment, replayed }`. |
-| GET | `/api/payments/mine?page=1&pageSize=10` | Owner's payment history, current statuses, saved amounts, timestamps and attempt counts. |
-| GET | `/api/loyalty/mine?page=1&pageSize=10` | Owner's balance and ledger entries as exact decimal integer strings. |
-| PATCH | `/api/reservations/:id/complete` | Owner only, empty JSON; completes a confirmed paid rental on/after the return date and awards points once. |
-| POST | `/api/admin/payments/:id/refund` | Admin only, empty JSON; full simulated refund and point reversal. Uses payment ID, not reservation ID. |
-
-List endpoints use the existing page validation (pageSize maximum 50). Payment and loyalty responses use Cache-Control: no-store. All writes reuse the exact-Origin/custom-header/JSON CSRF policy and session authentication. Other customers' reservation IDs return 404; payment and points history are always scoped to the signed-in owner. The narrow admin refund API belongs to the payment lifecycle; the admin payment overview, lookup interface and full management UI remain Phase 7.
-
-Idempotency: repeating an attempt's request ID and outcome returns the current payment without adding attempts or changing states; changing its outcome under the same key returns 409 REQUEST_REUSED. A new success request for an already paid payment returns its existing result without another charge/attempt. New attempts cannot regress paid/refunded records, and a replay after cancellation reports the current refunded status without restoring confirmation. A known failed attempt may be retried with a new UUID. The UI retains its UUID for uncertain responses while mounted and directs the customer to payment history on network failure; real payment processing is outside this project.
-
-Points policy: earn floor(saved paid amount in TRY / 100), once the paid rental is completed on or after its end-exclusive return date in Europe/Istanbul. Completing before the return date, completing unpaid/cancelled rentals, or completing refunded rentals returns 409 CANNOT_COMPLETE. The customer explicitly selects Complete rental and earn points when eligible; there is no background completion job. Retrying completion never duplicates credit. A zero-value/under-100 TRY rental earns a zero-point ledger entry. At booking, pointsToUse is an optional non-negative integer string. One point discounts the rental by 1 TRY. A transaction checks the current balance and the gross rental price, then records the debit and the net payment. Failed payments can be retried with the same discount. Cancellation or refund returns spent points once. Earnings use the net amount paid. A refund of previously spent earnings can cause a negative balance until offset by new earnings. Even a zero balance due requires the simulated payment confirmation. All arithmetic uses BigInt and points are transmitted as strings to preserve large values.
-
-Cancellation retains the Phase 5 rule: only pending/confirmed rentals before their pickup date may be cancelled by their owner. In the same transaction it refunds paid payments, closes unattempted pending payments as failed, and reverses any existing points with an append-only negative entry. Failed payments remain failed. Repeating cancellation or refund is safe. For a completed paid rental, an administrator can issue a full simulated refund; its completed reservation remains historical and its points are reversed exactly once. For active rentals, admin refund also cancels the reservation and releases availability. Unpaid payments cannot be refunded. Partial refunds and real refund processing are not implemented.
-
-All payment, completion, refund and cancellation writes use the same READ COMMITTED transaction and car -> reservation -> payment/ledger lock order. Unique payment/attempt/ledger constraints provide an additional duplicate guard. Related changes commit or roll back together. Loyalty balance and page entries are read from one REPEATABLE READ snapshot, so a concurrent refund cannot produce mismatched balance/history within a response. Future admin status changes must use these lifecycle services and lock order; direct SQL writes can bypass application invariants. Locking-read behavior follows the [MySQL documentation](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html).
-
-### Phase 7 — Administrator dashboard and management
-
-Sign in with an administrator account and open `#/admin`. The dashboard has Cars, Reservations, Customers and Payments sections at `#/admin/cars`, `#/admin/reservations`, `#/admin/customers` and `#/admin/payments`; deep links and reloads work. Use the development-only admin seed instructions in Phase 3 to create your own admin credentials. Public registration still creates customers only. No built-in password, production bypass or role-editing screen was added.
-
-All dashboard endpoints independently enforce session authentication, current administrator role, no-store caching, and the existing Origin/JSON/custom-header CSRF policy. Customers receive 403 and anonymous users 401 before resources can be read or changed. Page guards also display sign-in/access-denied states. Admin mutations validate strict field allowlists and use parameterized SQL. The dashboard includes loading/error/retry, search, status filters, pagination and explicit confirmation for deactivation, reservation status changes and refunds.
-
-| Method | Endpoint | Behavior |
-|---|---|---|
-| GET/POST | `/api/admin/cars` | List all statuses / create a vehicle. |
-| GET | `/api/admin/cars/:id` | View vehicle details, including inactive cars and vehicle code. |
-| PATCH/PUT | `/api/admin/cars/:id` | Partial update / full replacement of editable vehicle fields. |
-| DELETE | `/api/admin/cars/:id` | Empty JSON; soft-deactivate as inactive; never physically deletes the row. |
-| GET | `/api/admin/reservations` | Cross-customer reservation list with saved price, payment status and eligible actions. |
-| PATCH | `/api/admin/reservations/:id` | `{ status }`: confirmed, cancelled or completed, subject to lifecycle rules. |
-| GET | `/api/admin/customers` and `/api/admin/customers/:id` | Search/list and view customer contact details; administrators are excluded. |
-| PATCH | `/api/admin/customers/:id` | Partial fullName/email/phone update only. |
-| GET | `/api/admin/payments` | Cross-customer simulated payment overview and reservation references. |
-| POST | `/api/admin/payments/:id/refund` | Existing full simulated refund, now available from the dashboard. |
-
-All list endpoints accept page/pageSize (default 1/10, maximum pageSize 50) and literal search up to 100 characters. Cars, reservations and payments also accept their own status values; unknown/repeated parameters return 400. Lists use stable descending ID order. Car search matches code/brand/model; customer search matches name/email/phone; reservation/payment search matches reservation/payment IDs, customer name/email and vehicle name. No caller-controlled SQL sort or column names are accepted.
-
-Vehicle editing covers unique vehicle code, brand/model, category, seats 1–20, transmission, fuel type, nonnegative daily price, image URL and active/maintenance/inactive status. Daily price is a decimal string with up to two decimal places; no binary floating-point amount is stored. Image sources are HTTP(S) URLs without credentials or local paths under /images/; script/data/protocol-relative URLs and local traversal are rejected. Images are loaded by the browser, not fetched by the server. Duplicate vehicle codes return 409.
-
-New vehicles default to inactive in the form, so they can be reviewed before activation. Deactivation retains all reservation/payment/points references and saved pricing. Price edits affect future quotes/bookings only; existing reservation snapshots are unchanged. Maintenance/inactive status changes and deactivation lock the car and reject with 409 CAR_HAS_RESERVATIONS if pending/confirmed reservations end after today's Istanbul date. Resolve those ongoing/upcoming bookings first. This uses the same car lock as booking creation, so a concurrent booking cannot slip into a car being deactivated. Historical reservations are preserved and inactive cars may later be reactivated. Applied migrations are unchanged; no new schema or destructive data migration is required for Phase 7.
-
-Reservation management uses the existing car -> reservation -> payment/ledger lock order. Confirmation requires an active car, a paid pending/confirmed rental that has not ended, and no overlapping blocking reservation. Normal successful customer payment already confirms its rental. Unpaid rentals cannot be manually confirmed into a state where payment would be impossible. Cancelled/completed rentals cannot be reopened, and admin status writes cannot change car, owner, dates, amounts or payment fields.
-
-Admins may cancel pending/confirmed rentals even after pickup for operational correction; this explicitly refunds paid amounts and reverses any points atomically. Owner cancellation retains its stricter before-pickup rule. Admin completion reuses the Phase 6 paid/return-date checks and grants points exactly once, including under concurrent requests. Completed rentals reject cancellation; use the payment refund correction to preserve completed history while reversing points. Refunds are explicitly confirmed with their payment reference/amount before submission. There is no manual paid/failed toggle or direct point-balance editor.
-
-Customer editing permits only name/email/phone, validates the existing profile rules and unique email constraint, and leaves password hashes, roles, sessions and historical records intact. Admin accounts are not editable through customer endpoints. Customer deletion, password reset, role administration, arbitrary reservation rescheduling and hard deletion are outside this phase.
-
-### Phase 8 — Quality, demo and delivery
-
-The UI now has root/page React error boundaries with a safe recovery message, a reload action and catalog recovery while navigation remains available. Event handlers/network writes keep their explicit error handling and are never automatically replayed. The shared useApiResource hook centralizes cancelable GET loading/error/retry in Catalog, MyBookings and AccountActivity, suppressing responses from cancelled/old requests. It is intentionally not a write abstraction.
-
-Hash navigation updates document titles and moves keyboard focus to main after navigation. The skip link focuses main without changing the current route/hash. Admin image controls have an explicit label/description; mobile form controls use readable text, common actions have 44 px targets, and secondary text contrast was strengthened. Both localhost and 127.0.0.1 development origins remain supported. Existing price, role, CSRF, pending-expiry and end-exclusive date policies are unchanged.
-
-## 0. Project contract
-
-Build **Car Rental Management System** using React, Node.js + Express, MySQL, Axios, and Docker Compose. The application must support: car catalog with prices and availability, date-based bookings, alternative cars when unavailable, customer accounts and profiles, rental history, payment tracking, loyalty points, and an admin panel for cars, bookings, pricing and customer profiles.
-
-The [course concept audit](#course-concept-audit) maps the supplied slides to the implementation. Authentication, payment tracking, booking conflict prevention, authorization, Docker and loyalty points are SmartRent extensions.
-
-### Non-negotiable engineering rules
-1. Work in small, reviewable phases. Never implement future phases before acceptance checks for current phase pass.
-2. Inspect existing repository before changing anything. Never overwrite working code blindly.
-3. Keep frontend, backend, database separate. Use React state/props to render UI, not direct DOM mutation.
-4. Use JavaScript with ES modules unless repository already chooses otherwise; prefer readable, course-aligned code to excessive abstractions.
-5. Use parameterized queries and database transactions; no string-concatenated SQL.
-6. All privileged APIs enforce authorization on the server. Passwords must be hashed, never stored in plaintext.
-7. No real credit card handling: simulate payments using statuses and records; document that this is not a production payment gateway.
-8. Availability is **date-range derived**, not a global `available` flag. A maintenance/active status may be stored separately.
-9. Prevent double-booking under concurrent requests using an appropriate transaction/locking strategy, not only frontend checks.
-10. Never commit real `.env`, secrets, database data, or `node_modules`; commit `.env.example`.
-11. Use Docker Compose for `client`, `server`, and `db`; persistent named volume for MySQL. The browser calls exposed API URL, backend calls Docker host `db`.
-12. Each phase ends with tests, updated README, and a short summary of changes, commands executed, remaining risks.
-13. Do not mark a requirement complete without running its acceptance test. Ask the user before irreversible destructive migrations or broad scope changes.
-
-## 1. Required user roles and flows
-
-- **Guest:** Browse catalog, search and filter cars, check availability. Must authenticate before booking.
-- **Customer:** Register, log in/out, edit profile, select rental dates, book available car, see alternatives when chosen car is unavailable, view own bookings/history, simulate payment, view payments and loyalty balance/history, cancel eligible booking.
-- **Admin:** Log in, manage cars and prices, mark cars active/in maintenance, view/manage all bookings, view/manage customer profiles according to role, review payment records. Restrict all admin APIs.
-
-### Core booking lifecycle
-1. Customer chooses car and pickup/return dates.
-2. Backend validates valid date interval, car active, capacity and availability.
-3. If unavailable, API returns alternative *available* cars for the same date range (nearest category/price/attributes); frontend shows alternatives and reasons.
-4. If available, backend creates pending reservation atomically and returns server-calculated total.
-5. A simulated payment sets payment and reservation statuses consistently inside a transaction.
-6. Loyalty points are awarded once per eligible completed-and-paid reservation (choose and document exact award rule) and reversed on refund/cancellation where applicable.
-
-## 2. Technology and repository layout
-
-```text
-smartrent/
-  client/
-    src/
-      components/{layout,cars,booking,forms,common}/
-      pages/{Home,Catalog,CarDetails,Login,Register,Profile,MyBookings,Payments,Loyalty,Admin}/
-      hooks/
-      context/
-      services/api.js
-      utils/{pricing,recommendations,dates}.js
-      App.jsx
-    Dockerfile
-    package.json
-  server/
-    src/
-      app.js
-      index.js
-      config/db.js
-      routes/
-      controllers/
-      services/
-      middleware/{auth,errorHandler,validate}.js
-    Dockerfile
-    package.json
-  database/
-    migrations/
-    seed.sql
-  compose.yaml
-  .env.example
-  README.md
-  # Architecture, API and test notes are maintained in README.md.
-```
-
-Recommended core tables (adapt migration details to agreed lifecycle):
-- `users(id, name, email UNIQUE, password_hash, role, created_at, ...)`
-- `cars(id, brand, model, category, seats, transmission, fuel_type, daily_price, image_url, status, ...)`
-- `reservations(id, user_id FK, car_id FK, start_date, end_date, total_price, status, created_at, ...)`
-- `payments(id, reservation_id FK, amount, status, method_label, paid_at, ...)` — simulated records, no card credentials
-- `loyalty_transactions(id, user_id FK, reservation_id FK, points_delta, reason, created_at, ...)`
-- `locations(id, city, address, ...)` optional if location filter is needed.
-
-Use consistent **start inclusive, end exclusive** date ranges and document timezone/day pricing assumptions. Reservation overlap: `existing.start_date < requested.end_date AND existing.end_date > requested.start_date` for blocking statuses. Status transition and concurrency rules must be explicit.
-
-## 3. Phased implementation plan
-
-### Phase 0 — Repository inspection, scope, conventions
-**Agent tasks:** Inspect files, package versions, existing slides/requirements and tests. Prepare requirements matrix and architecture notes. Pick application name, API prefix `/api`, naming conventions, reservation/payment/points lifecycles, permissions matrix, and a minimal demo dataset. Maintain architecture, test-plan notes and progress in README.md; do not prematurely code features.
-
-**Exit criteria:** All mandatory project requirements are mapped to screens, API routes, tables and tests. Assumptions (simulated payments, points award rules, booking cancellation) documented.
-
-**Documentation location:** Keep architecture, API, setup and acceptance notes in this README; do not recreate docs/. Existing Phase 1 infrastructure is retained.
-
-### Phase 1 — Docker Compose and skeleton
-**Agent tasks:** Bootstrap Vite React client, Express server, MySQL service, compose file, Dockerfiles, `.dockerignore`, `.gitignore`, `.env.example`, database volume and healthcheck, server health endpoint `/api/health`. Configure CORS for development and Vite API URL/proxy correctly. SQL initialization or migrations as one documented path. Confirm ports are configurable.
-
-**Exit criteria:** `docker compose up --build` starts all services, `/api/health` returns success, frontend loads, MySQL data survives container recreation. Clean setup documented. If Docker host is unavailable, clearly report blocker rather than claiming tests passed.
-
-### Phase 2 — Schema, seed and read-only car catalog
-**Course topics:** JSX, components, props, `map()`, `filter()`, keys, conditional rendering, `useEffect`, Axios GET, Express GET and SQL SELECT.
-
-**Agent tasks:** Create schema/migration and seed 10–15 representative cars. Build `Navbar`, `CarCard`, `CarGrid`, `CarFilters`, `CarDetails`; build GET `/api/cars`, GET `/api/cars/:id` with sorting/filters, optional paging. Fetch through Axios instance; render loading, errors and empty results. Use props and stable keys.
-
-**Exit criteria:** Catalog data comes from MySQL, not hardcoded lists; model, daily price and attributes render; filters work; malformed/unknown IDs return appropriate errors; API tests pass.
-
-### Phase 3 — User registration, login, profile and role security
-**Course topics:** Forms, controlled inputs, event handlers, `useState`, `useContext`, Axios POST, Express routes.
-
-**Agent tasks:** Signup/login/logout (session or secure token strategy documented), password hashing, input validation, unique emails, profile update, customer/admin role separation; frontend auth context, protected customer and admin pages; backend authentication/authorization middleware. No hardcoded admin bypass in production path; use documented development seed setup.
-
-**Exit criteria:** Customer can register, log in/out, edit own profile; unauthenticated requests fail; customers cannot access admin routes or other customers' private records; password hash stored, not password.
-
-### Phase 4 — Date-specific availability and alternatives
-**Course topics:** Events, controlled dates, computed state, `filter()`, `map()`, Axios GET, SQL SELECT.
-
-**Agent tasks:** Build date selection and validate `start < end` and no past dates if required; endpoint GET `/api/cars/:id/availability?startDate=...&endDate=...`, and GET `/api/cars/alternatives?carId=...&startDate=...&endDate=...`. Define blocking reservation statuses. Calculate alternatives on the server from available cars, sorted by category, price proximity, seats and transmission; explain ranking.
-
-**Exit criteria:** Overlap scenarios correctly show unavailable; adjacent intervals are allowed under end-exclusive convention; alternatives all available for exactly requested dates; no fake recommendations if none exist.
-
-### Phase 5 — Booking workflow and pricing
-**Course topics:** State lifting, child-to-parent callbacks, controlled forms, conditional rendering, Axios POST, Express POST, MySQL INSERT, `async/await`.
-
-**Agent tasks:** Reservation form, booking confirmation, server-side price calculation, customer ownership, booking listing and cancellation, booking statuses (`pending`, `confirmed`, `cancelled`, `completed`). Create a concurrency-safe booking transaction for simultaneous requests for the same car/time. Define expiry policy for pending bookings or ensure pending reservations intentionally block availability.
-
-**Exit criteria:** A customer can complete reservation flow; price not trusted from client; overlap blocks a second simultaneous booking; own booking history works; unauthorized access fails; automated overlap and concurrency tests pass.
-
-### Phase 6 — Simulated payments and loyalty ledger
-**Course topics:** CRUD, POST/PATCH, state updates, MySQL transactions.
-
-**Agent tasks:** `payments` API and UI with fake "pay now" action, payment states `pending/paid/failed/refunded`, no payment card collection; consistent reservation status on success. Implement points ledger with chosen formula (e.g. 1 point per 100 TRY of eligible completed paid rental), balance derived from transactions, exactly-once award idempotency, reversal on cancellation/refund where policy requires. Pages: payment history and loyalty balance/activity.
-
-**Exit criteria:** Payment record tied to reservation; repeat payment or points request does not duplicate credit; history isolated per customer; refunded/cancelled bookings don't retain invalid points; test all transitions.
-
-### Phase 7 — Admin dashboard and full CRUD
-**Course topics:** `map()`, forms, props, Axios GET/POST/PUT/PATCH/DELETE, Express CRUD, SQL INSERT/UPDATE/DELETE, search.
-
-**Agent tasks:** Admin CRUD for cars, price change, vehicle status and image URL; booking list and status management; customer profile search/view/edit of authorized fields; payment overview. Prefer soft-deactivation of cars with historical reservations. Add validation, confirmation for destructive actions, pagination/search if needed.
-
-**Exit criteria:** All mandatory admin management functions work and persist; customers cannot access them; deleting/deactivating car does not corrupt past history; CRUD API tests pass.
-
-### Phase 8 — Quality, course-concept audit, demo and delivery
-**Course topics:** Events/hooks, derived state, JSX, Axios errors, Express/MySQL and CRUD reviewed end to end.
-
-**Agent tasks:** Responsive styling; accessibility of forms and buttons; robust error boundaries/messages; route guards; reusable hooks such as `useCars` and `useReservations`; optional `useRef`, `useMemo`, `useCallback` only where useful. Audit important slide concepts against implemented examples, avoiding contrived extra code. Add seed demo accounts, API docs, architecture diagram, tests, complete README, quick demo steps, Docker instructions.
-
-**Exit criteria:** Full end-to-end demo: guest browses → customer registers → checks dates → unavailable car gives alternatives → books → simulated payment → rental history / loyalty shows → admin manages cars, reservations, pricing and customer profiles. New teammate can set up from README.
-
-## 4. Implemented API contract
-
-| Method | Endpoint | Role | Purpose |
-|---|---|---|---|
-| GET | `/api/health` | public | service health |
-| GET | `/api/cars` | public | catalog/filters |
-| GET | `/api/saved-cars` | signed-in owner | list with search, page and pageSize |
-| GET | `/api/saved-cars/ids` | signed-in owner | bookmark state for catalog and details |
-| POST | `/api/saved-cars` | signed-in owner | save a numeric carId once |
-| PATCH | `/api/saved-cars/:carId` | signed-in owner | edit or clear note |
-| DELETE | `/api/saved-cars/:carId` | signed-in owner | remove car and note with an empty JSON object |
-| GET | `/api/cars/:id` | public | details |
-| GET | `/api/cars/:id/availability` | public | date-specific availability |
-| GET | `/api/cars/alternatives` | public | date-specific alternatives |
-| POST | `/api/auth/register` | public | register |
-| POST | `/api/auth/login` | public | login |
-| POST | `/api/auth/logout` | cookie session | idempotent logout; empty JSON |
-| GET/PATCH | `/api/me` | customer/admin | own profile |
-| POST | `/api/reservations` | customer | new booking |
-| GET | `/api/reservations/mine` | customer | own history |
-| PATCH | `/api/reservations/:id/cancel` | owner | cancel eligible booking; automatic simulated refund |
-| PATCH | `/api/reservations/:id/complete` | owner | complete paid rental after return date; award points once |
-| GET | `/api/cars/:id/quote` | public | saved-rate review quote for startDate/endDate; no hold |
-| POST | `/api/payments/simulate` | owner | simulate payment |
-| GET | `/api/payments/mine` | customer | payment history |
-| GET | `/api/loyalty/mine` | customer | balance and ledger |
-| GET/POST | `/api/admin/cars` | admin | list/create |
-| GET/PUT/PATCH/DELETE | `/api/admin/cars/:id` | admin | view/update/soft-deactivate |
-| GET | `/api/admin/reservations` | admin | search/list bookings |
-| PATCH | `/api/admin/reservations/:id` | admin | validated confirmed/cancelled/completed transition |
-| GET | `/api/admin/customers` and `/:id` | admin | search/list/view customer contacts |
-| PATCH | `/api/admin/customers/:id` | admin | update fullName/email/phone only |
-| GET | `/api/admin/payments` | admin | payment overview |
-| POST | `/api/admin/payments/:id/refund` | admin | full simulated refund; empty JSON |
-| GET | `/api/admin/access` | admin | current administrator profile |
-
-All paths use the /api prefix. Dates are strict YYYY-MM-DD; return is exclusive. Money and points are exact decimal strings. Public car detail returns a car object; most mutations return `{ user }`, `{ car }` or `{ reservation }`. Paginated lists return `{ items, page, pageSize, total }`; loyalty also returns balance. Errors use `{ error: { code, message } }`, with alternatives on CAR_UNAVAILABLE and a new quote on PRICE_CHANGED. Validation is 400, authentication 401, forbidden role/origin 403, absent/private resource 404, state/uniqueness conflict 409 and authentication throttle 429. Unexpected errors are generic 500 responses without database details.
-
-API tools must retain the HttpOnly session cookie and send Origin matching an allowed frontend plus X-Requested-With: SmartRent and Content-Type: application/json on writes. GETs do not accept caller-supplied user IDs to access another user's records. Account/admin/request field allowlists reject extra fields.
-
-Representative JSON bodies:
-
-```json
-{
-  "register": {"email":"new.customer@example.test","password":"your-chosen-12-plus-character-password","fullName":"Demo Visitor"},
-  "reservation": {"carId":1,"startDate":"2027-01-10","endDate":"2027-01-13","expectedDailyPrice":"1000.00"},
-  "simulatePayment": {"reservationId":1,"requestId":"c2c186ad-96cf-4d16-8491-a0cbef20189f","outcome":"paid"},
-  "adminReservation": {"status":"cancelled"}
-}
-```
-
-Choose future dates and actual IDs from your running app; static example IDs/dates are not a runnable fixture. Payment request IDs are caller-generated UUIDs; reuse the same key/outcome when retrying an uncertain attempt. Full per-phase sections above document filters, editable vehicle fields, lifecycle restrictions and response metadata.
-
-## 6. Delivery progress tracker
-
-- [x] P0 Requirements and architecture documented
-- [x] P1 Docker/dev environment operational
-- [x] P2 Catalog with real DB data
-- [x] P3 Accounts and secure roles
-- [x] P4 Availability and alternatives
-- [x] P5 Booking and concurrency safety
-- [x] P6 Simulated payments and loyalty
-- [x] P7 Admin management CRUD
-- [x] P8 Demo documentation
-
-Update this checklist only when the corresponding phase's acceptance checks have actually passed.
+- [client](client/) contains the React interface and Vite configuration.
+- [server](server/) contains the Express API, business logic and tests.
+- [database](database/) contains MySQL migrations and sample data.
