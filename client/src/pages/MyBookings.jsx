@@ -35,6 +35,6 @@ export default function MyBookings() {
         </div>
       </article>)}</div>
       {result.total > result.pageSize && <nav className="pagination" aria-label="Booking pages"><button disabled={page === 1 || busy !== null} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} / {Math.ceil(result.total / result.pageSize)}</span><button disabled={page * result.pageSize >= result.total || busy !== null} onClick={() => setPage(page + 1)}>Next</button></nav>}
-    </> : !error && <div className="state-panel"><h2>No bookings yet</h2><p>Choose a car and check your rental dates to get started.</p><a href="#/">Explore cars</a></div>}
+    </> : !error && <div className="state-panel"><h2>No bookings yet</h2><p>Choose a car and check your rental dates to get started.</p><a href="#/catalog">Explore cars</a></div>}
   </section>;
 }

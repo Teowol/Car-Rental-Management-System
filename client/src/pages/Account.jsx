@@ -13,6 +13,7 @@ export function AuthPage({ register = false, nextPage = '' }) {
   const returnTo = /^#\/cars\/[1-9]\d*(?:\?[^#]*)?$/.test(nextPage) ? nextPage : '';
   const { user, loading, authenticate } = useAuth();
   const [values, setValues] = useState({ email: '', password: '', fullName: '', phone: '' });
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const change = event => setValues({ ...values, [event.target.name]: event.target.value });
@@ -31,7 +32,18 @@ export function AuthPage({ register = false, nextPage = '' }) {
     <form className="account-form" onSubmit={submit}>
       {register && <label>Full name<input name="fullName" value={values.fullName} onChange={change} autoComplete="name" maxLength={100} required /></label>}
       <label>Email<input name="email" type="email" value={values.email} onChange={change} autoComplete="email" maxLength={254} required /></label>
-      <label>Password<input name="password" type="password" value={values.password} onChange={change} autoComplete={register ? 'new-password' : 'current-password'} minLength={12} maxLength={128} required aria-describedby="password-help" /></label>
+      <div className="password-field">
+        <label htmlFor="account-password">Password</label>
+        <button type="button" aria-controls="account-password" onClick={() => setVisible(current => !current)}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" /><circle cx="12" cy="12" r="3" />
+            {visible && <path d="M3 3L21 21" />}
+          </svg>
+          {visible ? 'Hide password' : 'Show password'}
+        </button>
+        <input id="account-password" name="password" type={visible ? 'text' : 'password'} value={values.password} onChange={change}
+          autoComplete={register ? 'new-password' : 'current-password'} minLength={12} maxLength={128} required aria-describedby="password-help" />
+      </div>
       <p id="password-help" className="form-hint">Use 12 to 128 characters.</p>
       {register && <label>Phone (optional)<input name="phone" type="tel" value={values.phone} onChange={change} autoComplete="tel" maxLength={30} /></label>}
       {error && <p role="alert">{error}</p>}

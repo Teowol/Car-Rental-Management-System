@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 620">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#9fc8bd"/><stop offset="1" stop-color="#fff0c9"/>
+    </linearGradient>
+    <linearGradient id="paint" x2="0" y2="1">
+      <stop stop-color="#628d70"/><stop offset=".54" stop-color="#347053"/><stop offset="1" stop-color="#194534"/>
+    </linearGradient>
+    <g id="pine">
+      <path fill="currentColor" d="M-3 0v-25l-26 5 14-27-9 3 13-30-6 4L0-118l17 48-6-4 13 30-9-3 14 27-26-5V0Z"/>
+    </g>
+    <g id="wheel">
+      <circle r="42" fill="#152c29"/><circle r="30" fill="#263c36" stroke="#43544b" stroke-width="2"/>
+      <circle r="24" fill="#e1dfc8"/><circle r="18" fill="#48584c" stroke="#fff5d6" stroke-width="2"/>
+      <path stroke="#d5d6bd" stroke-width="6" d="M0-21V21M-18-10l36 20M-18 10l36-20"/>
+      <circle r="8" fill="#213d34"/><circle r="5" fill="#faf0cd"/>
+    </g>
+    <filter id="paper"><feTurbulence baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h720v330H0z"/>
+  <circle cx="424" cy="166" r="83" fill="#ffe2a2"/>
+  <path fill="#fff5db" d="M90 159q25-19 54-14 41-35 80-4 44-2 60 18Zm363-33q20-15 61-14 37-26 66-3l71 17Z"/>
+  <path fill="none" stroke="#375648" stroke-width="3" stroke-linecap="round" d="M266 95q12-2 18 6 3-10 15-13m-1 32q8-3 15 3 3-7 12-9m-86-3q7-2 11 3 3-6 10-8"/>
+  <path fill="#98b6a0" d="M0 232l161-29 51-30 34 11 86-46 80 71 69-30 32 9 72-36 135 67v112H0Z"/>
+  <path fill="#dee0bb" d="M245 185l87-47 56 50-52-28-17 8 1-9Z"/>
+  <path fill="#6f9785" d="M0 190l158 42 82-16 70 23 119-24 119-47 53 13 119-65v203H0Z"/>
+  <path fill="#477669" d="M0 175l134 75 100 18 86 40H0Zm720-2-131 45-49 35-102 20-65 31h347Z"/>
+  <path fill="#81b1a6" d="M0 286h720v159H0z"/>
+  <path fill="#ffe6b1" d="M363 287h119l-65 5 43 4-99 1 46-6Zm-22 17h120l-78 6Zm32 15h61l-104 8Zm-112 24 168-8-112 11Z"/>
+  <path fill="#d7dcc0" d="M49 313h204l-90 3Zm307 51 204-14-109 14Zm-160-26 96-4-50 6Z"/>
+  <path fill="#345f51" d="M720 228q-91 2-155 51l-101 33 98 2-41 18 199-1Z"/>
+  <g color="#345f51">
+    <use href="#pine" transform="translate(641 277) scale(.9)"/><use href="#pine" transform="translate(584 291) scale(.52)"/>
+    <use href="#pine" transform="translate(609 275) scale(.64)"/><use href="#pine" transform="translate(547 295) scale(.35)"/>
+  </g>
+  <path fill="#274f41" d="M0 252q72 23 123 59l144 52-267 48Z"/>
+  <g color="#274f41">
+    <use href="#pine" transform="translate(42 330) scale(1.8)"/><use href="#pine" transform="translate(113 340) scale(1.25)"/>
+    <use href="#pine" transform="translate(158 339) scale(.75)"/><use href="#pine" transform="translate(185 350) scale(.55)"/>
+  </g>
+  <path fill="#8d9d61" d="M0 375q235 15 720-56v301H0Z"/>
+  <path fill="#cabb87" d="M0 416q247-43 720-51v61L0 515Z"/>
+  <g color="#1b4236">
+    <use href="#pine" transform="translate(705 390) scale(2.6)"/><use href="#pine" transform="translate(625 382) scale(1.55)"/>
+    <use href="#pine" transform="translate(18 423) scale(2.1)"/>
+  </g>
+  <path fill="#545f51" d="M0 432Q415 380 720 391v229H0Z"/>
+  <path fill="#e8dab4" d="M0 441q353-46 720-41v4q-375-5-720 45Zm0 138 720-77v10L0 600Z"/>
+  <path fill="#213e33" d="M0 620v-12l720-84v96Z"/>
+  <path fill="#5c7b4f" d="m245 620 475-71v71Z"/>
+  <path fill="#b2ae69" d="m512 620 208-44v44Z"/>
+  <!-- Touring coupe -->
+  <g transform="translate(68 12) rotate(-4 280 433)">
+    <ellipse cx="295" cy="495" rx="269" ry="17" fill="#192f29" opacity=".7"/>
+    <path fill="#132d26" d="M62 418h476v55H62z"/>
+    <path fill="url(#paint)" stroke="#173f33" stroke-width="4" d="M40 457v-57l14-16 98-11 78-58q12-8 41-8h80q32 0 48 15l60 58 70 13q23 7 24 24l5 44-55 6q-1-60-51-60t-51 62H190q-2-60-51-60t-51 60l-42-4Z"/>
+    <path fill="#eee8cb" d="m107 378 119-66q14-9 40-9h85q30 0 49 15l63 63-25-1-55-50q-13-11-38-11h-75q-21 0-35 9l-64 48Z"/>
+    <path fill="#193a35" d="M165 375l65-49q13-10 42-10h77q25 0 40 14l52 50Z"/>
+    <path fill="#89aaa0" d="M202 369l39-32q14-12 36-12h12v46Zm104-44h42q22 0 35 13l34 36-110-3Z"/>
+    <path fill="#c5d2b8" d="M308 325h38l-38 35Zm-24 0-41 45-28-1 42-40Z"/>
+    <path fill="none" stroke="#214b3e" stroke-width="2" d="M298 380v70h95l9-39 17-29m-212-2-11 27 8 43h94"/>
+    <path fill="#a1b88b" d="M45 396q213-22 488 3l-51-12-319-10-109 9Z"/>
+    <path fill="#e7dbad" d="M190 455h208v6H190zM44 402h487v3H44zm264-12h24v4h-24zm-90-1h25v4h-25z"/>
+    <path fill="#182f2c" d="M527 422h27v22h-27zm-124-49q0-14 20-9l6 14h-26Z"/>
+    <rect x="42" y="405" width="14" height="25" rx="3" fill="#cb5f3c"/>
+    <rect x="514" y="403" width="32" height="15" rx="6" fill="#ffedb6"/>
+    <path stroke="#d3d1af" stroke-width="10" stroke-linecap="round" d="M36 451h42m434 1h49"/>
+    <use href="#wheel" x="139" y="460"/><use href="#wheel" x="452" y="460"/>
+  </g>
+  <path filter="url(#paper)" opacity=".1" d="M0 0h720v620H0z"/>
+</svg>

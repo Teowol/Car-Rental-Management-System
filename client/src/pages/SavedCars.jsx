@@ -97,7 +97,7 @@ export default function SavedCars() {
         </nav>}
       </> : <div className="state-panel">
         {query.search || query.page > 1 ? <><h2>No matching cars</h2><button onClick={() => search('')}>Show all saved cars</button></>
-          : <><h2>No saved cars yet</h2><p>Select the bookmark on a car to save it here.</p><a className="back-link" href="#/">Explore cars →</a></>}
+          : <><h2>No saved cars yet</h2><p>Select the bookmark on a car to save it here.</p><a className="back-link" href="#/catalog">Explore cars →</a></>}
       </div>}
   </section>;
 }
