@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fuels } from '../../utils/cars.js';
 import { api } from '../../services/api.js';
 
 const defaults = { vehicleCode: '', brand: '', model: '', category: 'economy', seats: 5, transmission: 'manual', fuelType: 'petrol', dailyPrice: '0.00', imageUrl: '/images/car-placeholder.svg', status: 'inactive' };
@@ -24,7 +25,7 @@ export function CarEditor({ car, onSaved, onClose }) {
       <div className="filter-field"><label htmlFor="admin-car-category">Category</label><select id="admin-car-category" name="category" value={values.category} onChange={change}>{['economy', 'sedan', 'suv', 'van', 'premium'].map(value => <option key={value} value={value}>{value}</option>)}</select></div>
       <label>Seats<input name="seats" type="number" min="1" max="20" step="1" required value={values.seats} onChange={change} /></label>
       <div className="filter-field"><label htmlFor="admin-car-transmission">Transmission</label><select id="admin-car-transmission" name="transmission" value={values.transmission} onChange={change}><option value="manual">Manual</option><option value="automatic">Automatic</option></select></div>
-      <div className="filter-field"><label htmlFor="admin-car-fuel">Fuel type</label><select id="admin-car-fuel" name="fuelType" value={values.fuelType} onChange={change}>{['petrol', 'diesel', 'hybrid', 'electric'].map(value => <option key={value} value={value}>{value}</option>)}</select></div>
+      <div className="filter-field"><label htmlFor="admin-car-fuel">Fuel type</label><select id="admin-car-fuel" name="fuelType" value={values.fuelType} onChange={change}>{Object.entries(fuels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
       <label>Daily price (TRY)<input name="dailyPrice" type="number" min="0" max="9999999999.99" step="0.01" required value={values.dailyPrice} onChange={change} /></label>
       <div className="filter-field"><label htmlFor="admin-car-status">Car status</label><select id="admin-car-status" name="status" value={values.status} onChange={change}>{['active', 'maintenance', 'inactive'].map(value => <option key={value} value={value}>{value}</option>)}</select></div>
       <div className="wide-field filter-field"><label htmlFor="admin-image-url">Image URL</label><input id="admin-image-url" name="imageUrl" maxLength={500} value={values.imageUrl} onChange={change} aria-describedby="image-help" /><span id="image-help" className="form-hint">Use an HTTP(S) URL or an image under /images/.</span></div>

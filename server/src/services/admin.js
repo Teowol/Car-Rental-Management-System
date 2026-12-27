@@ -128,7 +128,7 @@ export async function listAdminActivity(database, filters, kind) {
   return { items: rows.map(row => ({ id: payments ? row.payment_id : row.id, reservationId: row.id, customerId: row.user_id, customerName: row.full_name,
     customerEmail: row.email, carId: row.car_id, carName: `${row.brand} ${row.model}`, startDate: row.start_date, endDate: row.end_date,
     status: payments ? row.payment_status : row.status, reservationStatus: row.status, paymentId: row.payment_id,
-    paymentStatus: row.payment_status || 'pending', amount: payments ? row.payment_amount : row.total_amount, currency: 'TRY',
+    paymentStatus: row.payment_status || 'pending', amount: row.payment_amount ?? row.total_amount, currency: 'TRY',
     canCancel: ['pending', 'confirmed'].includes(row.status), canComplete: row.status === 'confirmed' && row.payment_status === 'paid' && row.end_date <= businessToday(),
     canConfirm: row.status === 'pending' && row.payment_status === 'paid' && row.end_date > businessToday() })), total: count.total, page: filters.page, pageSize: filters.pageSize };
 }

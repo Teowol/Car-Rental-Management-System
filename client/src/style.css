@@ -7,12 +7,36 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
 :focus-visible { outline: 3px solid #63845e; outline-offset: 4px; }
 .topbar, main, footer { max-width: 1400px; margin: auto; padding-left: clamp(20px,4vw,64px); padding-right: clamp(20px,4vw,64px); }
-.topbar { height: 94px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #dce2d8; }
+.topbar { min-height: 94px; padding-block: 14px; gap: 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #dce2d8; }
 .brand { font-size: 27px; letter-spacing: -1.3px; font-weight: 800; }
 .brand span:first-child { font-weight: 400; }
 .brand-dot { color: #82a65f; }
-.topbar nav { font-size: 14px; }
-.topbar nav span { margin-left: 24px; }
+.topbar nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 14px;
+}
+.topbar nav > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #94aa90;
+  border-radius: 8px;
+  background: white;
+  color: #294833;
+  white-space: nowrap;
+}
+.topbar nav > :is(a, button:enabled):is(:hover, :focus-visible) {
+  background: #e9eee2;
+  border-color: #426449;
+}
+.topbar nav > :is(a, button:enabled):active { background: #d9e6d3; }
 .catalog-hero { padding: 64px 0 58px; display: flex; justify-content: space-between; gap: 40px; }
 .eyebrow { font-size: 11px; letter-spacing: 2px; font-weight: 700; margin: 0 0 22px; }
 h1 { font-size: clamp(38px,4.7vw,64px); line-height: 1.07; font-weight: 500; letter-spacing: -2.4px; margin: 0; }
@@ -93,6 +117,12 @@ legend { padding: 0; margin-bottom: 8px; }
 .booking-panel p, .booking-confirmation p { font-size: 14px; line-height: 1.7; }
 .booking-panel .primary-button { display: inline-flex; min-height: 44px; padding: 13px 20px; }
 .booking-total { font-size: 18px !important; }
+.redeem { background: #f1f5ed; border-radius: 10px; padding: 16px; margin: 24px 0 12px; }
+.redeem legend { float: left; width: 100%; font-size: 16px; }
+.redeem p { clear: both; margin: 8px 0; }
+.redeem-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 14px 0; }
+.redeem-controls input { font-size: 16px; width: 140px; min-height: 44px; }
+.redeem [role=alert] { color: #98211f; }
 .booking-confirmation { background: #e9eee2; }
 .booking-panel a:not(.primary-button), .booking-confirmation a { text-decoration: underline; }
 .bookings-page { padding: 45px 0 70px; min-height: 65vh; }
@@ -108,13 +138,12 @@ legend { padding: 0; margin-bottom: 8px; }
 .status-cancelled { background: #f1ece6; }
 .cancel-confirmation { padding: 12px; background: #f8f9f5; border-radius: 5px; }
 .cancel-confirmation button { margin: 0 8px 8px 0; }
-@media (max-width:700px) { .booking-record { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 20px; } .topbar { height: auto; min-height: 94px; padding-top: 12px; padding-bottom: 12px; gap: 12px; } .topbar nav { max-width: 230px; gap: 10px 12px; } }
+@media (max-width:700px) { .booking-record { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 20px; } }
 @media (max-width:700px) { .availability-form { grid-template-columns: minmax(0,1fr); } .availability-form label { min-width: 0; } .availability-section .alternative-grid { grid-template-columns: minmax(0,1fr); } }
 footer { border-top: 1px solid #dce2d8; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 28px; padding-bottom: 28px; }
 footer .brand { font-size: 20px; }
 footer p, footer>span { font-size: 11px; color: #788272; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
-.topbar nav { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px 20px; }
 .nav-button { border: 1px solid #acbda5; border-radius: 5px; background: white; color: #294833; padding: 8px 12px; }
 .account-page { max-width: 520px; margin: 40px auto 70px; min-height: 55vh; }
 .account-page h1 { font-size: clamp(30px, 6vw, 44px); letter-spacing: -1px; margin: 12px 0; }
@@ -144,7 +173,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .detail-link { display: inline-flex; align-items: center; min-height: 44px; }
 .state-panel button, .pagination button, .nav-button { min-height: 44px; }
 .car-brand, .specs, .hero-copy, .availability-note, footer p, footer > span { color: #596c5d; }
-@media (max-width:700px) { input, select { font-size: 16px; } .topbar { height: auto !important; min-height: 100px; } }
+@media (max-width:700px) { input, select { font-size: 16px; } }
 .admin-page { padding: 45px 0 70px; min-height: 70vh; }
 .admin-page h1 { font-size: clamp(32px,5vw,48px); }
 .admin-page > p { font-size: 14px; line-height: 1.7; }
@@ -180,7 +209,7 @@ button:disabled { opacity: .6; cursor: wait; }
 @media (max-width:700px) { .admin-record, .admin-form fieldset { grid-template-columns: minmax(0,1fr); } .admin-actions { justify-content: start; } .admin-record, .admin-editor { padding: 18px; } .admin-tabs a { padding: 10px 12px; } }
 @media (min-width:1500px) { .car-visual { height: 195px; } }
 @media (max-width:1150px) { .car-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .catalog-layout { gap: 24px; grid-template-columns: 220px minmax(0,1fr); } .filters { padding: 17px; } .hero-mark { width: 230px; } }
-@media (max-width:700px) { .topbar { height: 76px; } .catalog-hero { padding: 40px 0; } .hero-mark { display: none; } .catalog-layout { grid-template-columns: 1fr; gap: 28px; } .filters { grid-template-columns: 1fr 1fr; gap: 16px; } .filter-heading, .primary-button { grid-column: 1/-1; } .results-heading h2 { font-size: 21px; } .car-grid { gap: 12px; } .car-body { padding: 15px 12px; } .car-visual { height: 145px; padding-left: 8px; padding-right: 8px; } .card-bottom { align-items: flex-start; flex-direction: column; gap: 13px; } .detail-layout { grid-template-columns: 1fr; gap: 30px; } .detail-visual { aspect-ratio: 1.6; } .detail-page h1 { font-size: 44px; } footer { flex-wrap: wrap; } footer>span { display: none; } }
+@media (max-width:700px) { .catalog-hero { padding: 40px 0; } .hero-mark { display: none; } .catalog-layout { grid-template-columns: 1fr; gap: 28px; } .filters { grid-template-columns: 1fr 1fr; gap: 16px; } .filter-heading, .primary-button { grid-column: 1/-1; } .results-heading h2 { font-size: 21px; } .car-grid { gap: 12px; } .car-body { padding: 15px 12px; } .car-visual { height: 145px; padding-left: 8px; padding-right: 8px; } .card-bottom { align-items: flex-start; flex-direction: column; gap: 13px; } .detail-layout { grid-template-columns: 1fr; gap: 30px; } .detail-visual { aspect-ratio: 1.6; } .detail-page h1 { font-size: 44px; } footer { flex-wrap: wrap; } footer>span { display: none; } }
 @media (max-width:370px) { .car-grid { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr; } .catalog-hero h1 { font-size: 36px; } }
 
 /* Saved cars */
@@ -205,9 +234,9 @@ button:disabled { opacity: .6; cursor: wait; }
 .saved-note label span { text-align: right; margin-bottom: 10px; font-weight: 400; }
 .saved-note .text-button { margin-left: auto; color: #5a695e; }
 @media (max-width:700px) {
-  .topbar { flex-wrap: wrap; }
-  .topbar nav { max-width: 100%; justify-content: flex-start; }
-  .topbar nav span { margin-left: 2px; }
+  .topbar { flex-wrap: wrap; gap: 12px; }
+  .topbar nav { justify-content: flex-start; gap: 6px; font-size: 13px; }
+  .topbar nav > :is(a, button) { padding-inline: 9px; }
   .saved-page .car-grid { grid-template-columns: 1fr; }
   .saved-page .card-bottom { flex-direction: row; align-items: center; flex-wrap: wrap; }
   .saved-search input { font-size: 16px; }

@@ -50,7 +50,9 @@ export async function simulatePayment(database, userId, input) {
       if (['paid', 'refunded'].includes(payment.status)) throw authError(409, 'PAYMENT_FINALIZED', 'This payment cannot be attempted again.');
     }
     if (reservation.status !== 'pending' || reservation.start_date < businessToday()) throw authError(409, 'CANNOT_PAY', 'Only pending reservations before or on the pickup day can be paid.');
-    const [[snapshot]] = await connection.execute('SELECT total_amount, currency FROM reservation_prices WHERE reservation_id = ?', [reservation.id]);
+    const [[snapshot]] = await connection.execute(`SELECT p.total_amount + COALESCE(l.points_delta, 0) AS total_amount, p.currency
+      FROM reservation_prices p LEFT JOIN loyalty_transactions l ON l.reservation_id = p.reservation_id AND l.reason = 'redeemed'
+      WHERE p.reservation_id = ?`, [reservation.id]);
     if (!snapshot) throw authError(409, 'PRICING_UNAVAILABLE', 'This earlier reservation has no saved price.');
     if (!payment) {
       await connection.execute('INSERT INTO payments (reservation_id, amount, currency) VALUES (?, ?, ?)', [reservation.id, snapshot.total_amount, snapshot.currency]);
@@ -70,9 +72,16 @@ export async function reverseLoyalty(connection, reservationId) {
   if (!reversed) await connection.execute("INSERT INTO loyalty_transactions (reservation_id, points_delta, reason) VALUES (?, ?, 'reversed')", [reservationId, (-BigInt(earned.points)).toString()]);
 }
 export async function refundWithinTransaction(connection, reservationId) {
+  await connection.execute('SELECT u.id FROM users u JOIN reservations r ON u.id = r.user_id WHERE r.id = ? FOR UPDATE', [reservationId]);
   await connection.execute("UPDATE payments SET status = 'refunded', refunded_at = UTC_TIMESTAMP() WHERE reservation_id = ? AND status = 'paid'", [reservationId]);
   await connection.execute("UPDATE payments SET status = 'failed' WHERE reservation_id = ? AND status = 'pending'", [reservationId]);
   await reverseLoyalty(connection, reservationId);
+  // A cancellation can be retried. Restore the original debit only once.
+  await connection.execute(`INSERT INTO loyalty_transactions (reservation_id, points_delta, reason)
+    SELECT debit.reservation_id, -debit.points_delta, 'returned'
+    FROM loyalty_transactions debit LEFT JOIN loyalty_transactions credit
+      ON credit.reservation_id = debit.reservation_id AND credit.reason = 'returned'
+    WHERE debit.reservation_id = ? AND debit.reason = 'redeemed' AND credit.id IS NULL`, [reservationId]);
 }
 export async function completeRental(database, userId, reservationId) {
   return withReservationLock(database, reservationId, userId, async (connection, reservation) => {

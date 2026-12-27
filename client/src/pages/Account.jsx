@@ -19,8 +19,8 @@ export function AuthPage({ register = false, nextPage = '' }) {
   async function submit(event) {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      await authenticate(register ? 'register' : 'login', register ? values : { email: values.email, password: values.password });
-      window.location.hash = returnTo || '#/account';
+      const account = await authenticate(register ? 'register' : 'login', register ? values : { email: values.email, password: values.password });
+      window.location.hash = returnTo || (account.role === 'admin' ? '#/admin' : '#/account');
     } catch (failure) { setError(failureMessage(failure)); }
     finally { setBusy(false); }
   }

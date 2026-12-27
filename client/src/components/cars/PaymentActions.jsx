@@ -1,6 +1,16 @@
 import { useRef, useState } from 'react';
 import { api } from '../../services/api.js';
 
+// LAN demos over HTTP may lack randomUUID, but getRandomValues is available.
+function paymentRequestId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return Array.from(bytes, (value, index) =>
+    ([4, 6, 8, 10].includes(index) ? '-' : '') + value.toString(16).padStart(2, '0')).join('');
+}
+
 export default function PaymentActions({ reservation, onUpdated, onStarted, disabled }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -14,7 +24,7 @@ export default function PaymentActions({ reservation, onUpdated, onStarted, disa
         const { data } = await api.patch(`/reservations/${reservation.id}/complete`, {});
         onUpdated(`Rental completed. ${data.pointsEarned} points earned.`);
       } else {
-        requestIds.current[outcome] ||= crypto.randomUUID();
+        requestIds.current[outcome] ||= paymentRequestId();
         const { data } = await api.post('/payments/simulate', { reservationId: reservation.id, requestId: requestIds.current[outcome], outcome });
         delete requestIds.current[outcome];
         onUpdated(data.payment.status === 'paid' ? 'Simulated payment successful. Reservation confirmed.' : data.payment.status === 'refunded' ? 'This payment has already been refunded.' : 'Simulated payment failed. You can try again.');

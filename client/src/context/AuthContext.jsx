@@ -21,7 +21,9 @@ export function AuthProvider({ children }) {
     return () => api.interceptors.response.eject(interceptor);
   }, []);
   async function authenticate(action, values) {
-    setUser((await api.post('/auth/' + action, values)).data.user); setError('');
+    const { data } = await api.post('/auth/' + action, values);
+    setUser(data.user); setError('');
+    return data.user;
   }
   async function logout() { await api.post('/auth/logout', {}); setUser(null); window.location.hash = '#/login'; }
   async function updateProfile(values) { setUser((await api.patch('/me', values)).data.user); }

@@ -1,6 +1,6 @@
 export const categories = { economy: 'Economy', sedan: 'Sedan', suv: 'SUV', van: 'Van', premium: 'Premium' };
 export const transmissions = { manual: 'Manual', automatic: 'Automatic' };
-export const fuels = { petrol: 'Petrol', diesel: 'Diesel', hybrid: 'Hybrid', electric: 'Electric' };
+export const fuels = { petrol: 'Gas', diesel: 'Diesel', hybrid: 'Hybrid', electric: 'Electric' };
 export function price(value) {
   const [whole, fraction = '00'] = String(value).split('.');
   const formatter = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'TRY', maximumFractionDigits: 2 });
